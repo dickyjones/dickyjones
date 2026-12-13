@@ -21,6 +21,24 @@ Config.DiscoverChance = 0.004
 Config.MemeFeedUrl = "https://api.imgflip.com/get_memes"
 Config.MemeFeedRefresh = 3600
 
+-- Meme of the Hour: chance a crate or dig gives the featured meme, and how
+-- much it boosts while featured.
+Config.FeaturedChance = 0.1
+Config.FeaturedBoost = 3
+
+-- First five minutes: every new player gets one free crate with at least this rarity.
+Config.StarterCrate = "Basic"
+Config.StarterMinRarity = 2
+
+-- Sounds. These are built into the Roblox client; swap in rbxassetid://
+-- sounds from the Creator Store for something punchier.
+Config.Sounds = {
+	Swing = "rbxasset://sounds/swoosh.wav",
+	Post = "rbxasset://sounds/electronicpingshort.wav",
+	Meme = "rbxasset://sounds/snap.wav",
+	Button = "rbxasset://sounds/button.wav",
+}
+
 -- Optional pictures. Roblox can't show images from the internet, so upload
 -- the ones you want (Creator Dashboard > Development Items > Decals) and map
 -- meme name -> image asset id here. Memes without one show as a text card.
@@ -56,7 +74,7 @@ Config.StudioOwnsAllPasses = false
 ----------------------------------------------------------------------
 Config.Pickaxes = {
 	{ name = "Plastic Spoon", power = 1, cost = 0, color = Color3.fromRGB(240, 240, 240) },
-	{ name = "Rusty Pick", power = 3, cost = 100, color = Color3.fromRGB(140, 100, 70) },
+	{ name = "Rusty Pick", power = 3, cost = 60, color = Color3.fromRGB(140, 100, 70) },
 	{ name = "Gold Pick", power = 8, cost = 1200, color = Color3.fromRGB(255, 200, 60) },
 	{ name = "Diamond Pick", power = 20, cost = 8000, color = Color3.fromRGB(120, 220, 255) },
 	{ name = "Keyboard Smasher", power = 50, cost = 45000, color = Color3.fromRGB(60, 60, 70) },

@@ -252,27 +252,60 @@ local function toast(text: string, kind: string?)
 	end
 end
 
--- Floating "+N" when memes are mined
-local function floatGain(amount: number)
+-- Floating numbers: "+N" at the cursor when memes are mined, "+N Likes" on posting.
+local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+
+local function floatText(text: string, color: Color3, textSize: number, position: UDim2, rise: number)
 	local l = label({
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, math.random(-60, 60), 0.5, math.random(-20, 20)),
-		Size = UDim2.fromOffset(200, 40),
+		Position = position,
+		Size = UDim2.fromOffset(320, textSize + 10),
 		TextXAlignment = Enum.TextXAlignment.Center,
-		TextSize = 32,
-		TextColor3 = COLORS.ore,
-		Text = "+" .. Format.Number(amount),
+		TextSize = textSize,
+		TextColor3 = color,
+		Text = text,
 		Parent = gui,
 	})
-	local tween = TweenService:Create(l, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Position = l.Position - UDim2.fromOffset(0, 80),
-		TextTransparency = 1,
-	})
-	tween:Play()
-	tween.Completed:Connect(function()
+	pop(l)
+	local info = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(l, info, { Position = position - UDim2.fromOffset(0, rise), TextTransparency = 1 }):Play()
+	local outline = l:FindFirstChildOfClass("UIStroke")
+	if outline then
+		TweenService:Create(outline, info, { Transparency = 1 }):Play()
+	end
+	task.delay(0.95, function()
 		l:Destroy()
 	end)
 end
+
+local function floatGain(amount: number)
+	-- At the cursor on PC; mid-screen on touch devices.
+	local position = UDim2.new(0.5, math.random(-60, 60), 0.5, math.random(-20, 20))
+	if UserInputService.MouseEnabled then
+		local mouse = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
+		position = UDim2.fromOffset(mouse.X + math.random(-20, 20), mouse.Y - 20)
+	end
+	floatText("+" .. Format.Number(amount), COLORS.ore, 30, position, 70)
+end
+
+local function floatLikes(amount: number)
+	floatText("+" .. Format.Number(amount) .. " Likes", COLORS.gold, 46, UDim2.fromScale(0.5, 0.42), 110)
+end
+
+-- Meme of the Hour banner (top center, under the hint)
+local featuredBanner = label({
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 46),
+	Size = UDim2.fromOffset(640, 28),
+	TextXAlignment = Enum.TextXAlignment.Center,
+	TextSize = 22,
+	TextColor3 = COLORS.gold,
+	Text = "",
+	Visible = false,
+	Parent = gui,
+})
+scaleRoot(featuredBanner)
 
 ----------------------------------------------------------------------
 -- Panels
@@ -529,19 +562,21 @@ local function setBuyButton(b: TextButton, canAfford: boolean, text: string)
 	b.BackgroundColor3 = canAfford and COLORS.good or COLORS.disabled
 end
 
-local renderedCount = -1
+local renderedKey = ""
 
 local function renderCollection(s)
-	if #s.Collection == renderedCount then
+	local featured = s.Featured and s.Featured.name
+	local key = #s.Collection .. "|" .. tostring(featured)
+	if key == renderedKey then
 		return
 	end
-	renderedCount = #s.Collection
+	renderedKey = key
 	for _, child in petsScroll:GetChildren() do
 		if child:IsA("Frame") then
 			child:Destroy()
 		end
 	end
-	for i, meme in Stats.SortedCollection(s.Collection) do
+	for i, meme in Stats.SortedCollection(s.Collection, featured) do
 		local rarity = Config.Rarities[meme.r] or Config.Rarities[1]
 		local equipped = i <= Config.MaxEquippedMemes
 		local cell = make("Frame", {
@@ -580,7 +615,7 @@ local function renderCollection(s)
 			Size = UDim2.new(1, -12, 0, 20),
 			TextXAlignment = Enum.TextXAlignment.Center,
 			TextSize = 15,
-			Text = rarity.name .. "  +" .. math.floor(Stats.MemeBonus(meme) * 100 + 0.5) .. "%",
+			Text = (meme.n == featured and "HOT " or "") .. rarity.name .. "  +" .. math.floor(Stats.MemeBonus(meme, featured) * 100 + 0.5) .. "%",
 			Parent = cell,
 		})
 		if equipped then
@@ -683,14 +718,38 @@ if workspace.CurrentCamera then
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
 end
 
-local lastOre = nil
+local last = nil
 StateEvent.OnClientEvent:Connect(function(s)
-	if lastOre and s.Ore > lastOre then
-		floatGain(s.Ore - lastOre)
+	if last and s.Ore > last.Ore then
+		floatGain(s.Ore - last.Ore)
 	end
-	lastOre = s.Ore
+	if last and s.Coins > last.Coins and s.Ore == 0 and last.Ore > 0 then
+		floatLikes(s.Coins - last.Coins)
+	end
+	last = s
 	state = s
 	render(s)
+end)
+
+-- Banner countdown
+task.spawn(function()
+	while true do
+		local featured = state and state.Featured
+		if featured then
+			local left = math.max(0, math.floor(featured.endsAt - workspace:GetServerTimeNow()))
+			featuredBanner.Text = string.format(
+				'MEME OF THE HOUR: "%s"  (%dx boost, %d:%02d left)',
+				featured.name,
+				Config.FeaturedBoost,
+				left // 60,
+				left % 60
+			)
+			featuredBanner.Visible = true
+		else
+			featuredBanner.Visible = false
+		end
+		task.wait(1)
+	end
 end)
 
 NotifyEvent.OnClientEvent:Connect(toast)

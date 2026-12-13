@@ -37,6 +37,12 @@ local lastRequest: { [Player]: number } = {}
 local lastFullWarning: { [Player]: number } = {}
 local lastSell: { [Player]: number } = {}
 local lastHatch: { [Player]: number } = {}
+local lastStateRequest: { [Player]: number } = {}
+
+local function featuredName(): string?
+	local featured = MemeFeed.Featured()
+	return featured and featured.name
+end
 
 local function notify(player: Player, text: string, kind: string?)
 	NotifyEvent:FireClient(player, text, kind or "info")
@@ -77,8 +83,9 @@ local function pushState(player: Player)
 		Passes = passes,
 		FeedLive = MemeFeed.IsLive(),
 		Capacity = Stats.Capacity(data, passes.MegaBackpack),
-		OrePerSwing = Stats.OrePerSwing(data),
-		Multiplier = Stats.Multiplier(data),
+		OrePerSwing = Stats.OrePerSwing(data, featuredName()),
+		Multiplier = Stats.Multiplier(data, featuredName()),
+		Featured = MemeFeed.Featured(),
 	})
 end
 
@@ -106,9 +113,16 @@ local function rollRarity(player: Player, crate): number
 end
 
 -- Adds a collectible meme and tells everyone if it's Legendary.
-local function awardMeme(player: Player, data, crate, verb: string)
-	local rarityIndex = rollRarity(player, crate)
-	local name = MemeFeed.Pick(rarityIndex, player) -- may yield (text filter)
+-- Sometimes it's the Meme of the Hour instead of a random one.
+local function awardMeme(player: Player, data, crate, verb: string, minRarity: number?)
+	local rarityIndex = math.max(rollRarity(player, crate), minRarity or 1)
+	local name
+	local featured = MemeFeed.Featured()
+	if featured and rng:NextNumber() < Config.FeaturedChance then
+		name, rarityIndex = featured.name, math.max(featured.rarity, rarityIndex)
+	else
+		name = MemeFeed.Pick(rarityIndex, player) -- may yield (text filter)
+	end
 	if not player.Parent then
 		return
 	end
@@ -116,8 +130,11 @@ local function awardMeme(player: Player, data, crate, verb: string)
 	table.insert(data.Collection, meme)
 
 	local rarity = Config.Rarities[rarityIndex]
-	local percent = math.floor(Stats.MemeBonus(meme) * 100 + 0.5)
+	local percent = math.floor(Stats.MemeBonus(meme, featuredName()) * 100 + 0.5)
 	notify(player, string.format('You %s a %s meme: "%s"! (+%d%%)', verb, rarity.name, name, percent), "meme:" .. rarityIndex)
+	if name == featuredName() then
+		notify(player, "That's the MEME OF THE HOUR! " .. Config.FeaturedBoost .. "x boost while it lasts!", "meme:" .. #Config.Rarities)
+	end
 	if rarityIndex == #Config.Rarities then
 		for _, other in Players:GetPlayers() do
 			if other ~= player then
@@ -142,7 +159,7 @@ local function mine(player: Player)
 		end
 		return
 	end
-	local gain = Stats.OrePerSwing(data)
+	local gain = Stats.OrePerSwing(data, featuredName())
 	data.Ore = math.min(capacity, data.Ore + gain)
 	data.TotalOre += gain
 	pushState(player)
@@ -323,6 +340,16 @@ local function onPlayerAdded(player: Player)
 
 	updateTool(player, data)
 	pushState(player)
+
+	-- First five minutes: a free crate right away, guaranteed Spicy or better.
+	if not data.StarterCrateClaimed then
+		data.StarterCrateClaimed = true
+		task.delay(4, function()
+			if player.Parent then
+				awardMeme(player, data, Config.CratesById[Config.StarterCrate], "opened your FREE starter crate and found", Config.StarterMinRarity)
+			end
+		end)
+	end
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -336,10 +363,24 @@ Players.PlayerRemoving:Connect(function(player)
 	lastFullWarning[player] = nil
 	lastSell[player] = nil
 	lastHatch[player] = nil
+	lastStateRequest[player] = nil
+end)
+
+-- A new Meme of the Hour changes everyone's multiplier.
+MemeFeed.FeaturedChanged:Connect(function(featured)
+	for _, player in Players:GetPlayers() do
+		notify(player, 'New MEME OF THE HOUR: "' .. featured.name .. '"! Find it for a ' .. Config.FeaturedBoost .. "x boost.", "meme:" .. featured.rarity)
+		pushState(player)
+	end
 end)
 
 -- The client asks for a fresh state when its UI first loads.
 StateEvent.OnServerEvent:Connect(function(player)
+	local now = os.clock()
+	if now - (lastStateRequest[player] or 0) < 2 then
+		return
+	end
+	lastStateRequest[player] = now
 	pushState(player)
 end)
 

@@ -1,13 +1,13 @@
--- Loads and saves player data with DataStoreService.
--- Uses retries, autosave and a BindToClose flush. For a big launch, consider
--- swapping this for ProfileStore, which adds session locking (blocks
--- item-duplication exploits across servers).
-local DataStoreService = game:GetService("DataStoreService")
+-- Player data on ProfileStore (src/server/Packages, Apache-2.0).
+-- ProfileStore session-locks each player's data so two servers can't load it
+-- at once (which blocks duplication exploits), auto-saves periodically, and
+-- saves everything on shutdown. In Studio without API access it falls back
+-- to temporary in-memory data.
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
+
+local ProfileStore = require(script.Parent.Packages.ProfileStore)
 
 local STORE_NAME = "PlayerData_v1"
-local AUTOSAVE_INTERVAL = 90
 
 local TEMPLATE = {
 	Coins = 0,
@@ -17,139 +17,84 @@ local TEMPLATE = {
 	PickaxeLevel = 1,
 	BackpackLevel = 1,
 	Collection = {},
+	StarterCrateClaimed = false,
 	PurchaseHistory = {},
 }
 
 local DataService = {}
 
-local cache: { [Player]: any } = {}
+local PlayerStore = ProfileStore.New(STORE_NAME, TEMPLATE)
+local profiles: { [Player]: any } = {}
 
-local storeOk, store = pcall(function()
-	return DataStoreService:GetDataStore(STORE_NAME)
-end)
-if not storeOk then
-	warn("[DataService] DataStores unavailable; progress will NOT save.", store)
-	if RunService:IsStudio() then
-		warn("[DataService] Enable it under Game Settings > Security > Enable Studio Access to API Services.")
-	end
-	store = nil
-end
-
-local function deepCopy(value)
-	if type(value) ~= "table" then
-		return value
-	end
-	local copy = {}
-	for k, v in value do
-		copy[k] = deepCopy(v)
-	end
-	return copy
-end
-
--- Adds any fields that were added to TEMPLATE since the player last saved.
-local function reconcile(data, template)
-	for key, value in template do
-		if data[key] == nil then
-			data[key] = deepCopy(value)
-		end
-	end
-	return data
-end
-
-local function withRetries(callback, attempts: number)
-	local lastError
-	for attempt = 1, attempts do
-		local ok, result = pcall(callback)
-		if ok then
-			return true, result
-		end
-		lastError = result
-		task.wait(attempt)
-	end
-	return false, lastError
-end
-
-local function keyFor(player: Player): string
-	return "u_" .. player.UserId
-end
-
+-- Starts the player's session. Returns their data, or nil if they left or
+-- were kicked because it couldn't load.
 function DataService.Load(player: Player)
-	if not store then
-		cache[player] = deepCopy(TEMPLATE)
-		return cache[player]
-	end
-
-	local ok, result = withRetries(function()
-		return store:GetAsync(keyFor(player))
-	end, 3)
-
-	if not ok then
-		-- Never hand out blank data on failure: it would overwrite real progress.
-		warn("[DataService] Load failed for", player.Name, result)
-		player:Kick("We couldn't load your data. Please rejoin in a moment!")
+	local profile = PlayerStore:StartSessionAsync("u_" .. player.UserId, {
+		Cancel = function()
+			return player.Parent ~= Players
+		end,
+	})
+	if profile == nil then
+		if player.Parent == Players then
+			player:Kick("We couldn't load your data. Please rejoin in a moment!")
+		end
 		return nil
 	end
 
-	if not player.Parent then
-		return nil -- left while loading
-	end
+	profile:AddUserId(player.UserId) -- GDPR compliance
+	profile:Reconcile() -- fill in fields added to TEMPLATE since they last played
 
-	local data = reconcile(type(result) == "table" and result or {}, TEMPLATE)
-	cache[player] = data
-	return data
+	profile.OnSessionEnd:Connect(function()
+		profiles[player] = nil
+		if player.Parent == Players then
+			-- Another server took the session (e.g. they joined elsewhere).
+			player:Kick("Your data was loaded on another server. Please rejoin!")
+		end
+	end)
+
+	if player.Parent ~= Players then
+		profile:EndSession()
+		return nil
+	end
+	profiles[player] = profile
+	return profile.Data
 end
 
 function DataService.Get(player: Player)
-	return cache[player]
+	local profile = profiles[player]
+	return profile and profile.Data
 end
 
-function DataService.Save(player: Player): boolean
-	local data = cache[player]
-	if not data then
+-- Saves now and yields until `isSaved(lastSavedData)` is true, or the session
+-- ends. Used by ProcessReceipt so purchases are only confirmed once stored.
+function DataService.ConfirmSavedAsync(player: Player, isSaved: (any) -> boolean): boolean
+	local profile = profiles[player]
+	if not profile then
 		return false
 	end
-	if not store then
+	if profile.LastSavedData and isSaved(profile.LastSavedData) then
 		return true
 	end
-	local ok, err = withRetries(function()
-		store:UpdateAsync(keyFor(player), function()
-			return data
-		end)
-	end, 3)
-	if not ok then
-		warn("[DataService] Save failed for", player.Name, err)
-	end
-	return ok
-end
-
-function DataService.Release(player: Player)
-	DataService.Save(player)
-	cache[player] = nil
-end
-
-Players.PlayerRemoving:Connect(DataService.Release)
-
-task.spawn(function()
-	while true do
-		task.wait(AUTOSAVE_INTERVAL)
-		for player in cache do
-			task.spawn(DataService.Save, player)
+	while profile:IsActive() do
+		local before = profile.LastSavedData
+		profile:Save()
+		if profile.LastSavedData == before then
+			profile.OnAfterSave:Wait()
+		end
+		if profile.LastSavedData and isSaved(profile.LastSavedData) then
+			return true
+		end
+		if profile:IsActive() then
+			task.wait(10)
 		end
 	end
-end)
+	return false
+end
 
-game:BindToClose(function()
-	local pending = 0
-	for player in cache do
-		pending += 1
-		task.spawn(function()
-			DataService.Save(player)
-			pending -= 1
-		end)
-	end
-	local started = os.clock()
-	while pending > 0 and os.clock() - started < 25 do
-		task.wait()
+Players.PlayerRemoving:Connect(function(player)
+	local profile = profiles[player]
+	if profile then
+		profile:EndSession() -- final save + releases the session lock
 	end
 end)
 

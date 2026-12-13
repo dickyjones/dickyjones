@@ -66,18 +66,21 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passI
 	end
 end)
 
--- Roblox retries this until we return PurchaseGranted, so it must never grant twice.
+-- Roblox retries this until we return PurchaseGranted, so it must never grant
+-- twice. Each PurchaseId is recorded with the reward, and the purchase is only
+-- confirmed once ProfileStore has actually saved that record.
 MarketplaceService.ProcessReceipt = function(receipt)
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
 	if not player then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	local data = DataService.Get(player)
+	while not data and player.Parent == Players do
+		task.wait() -- still loading
+		data = DataService.Get(player)
+	end
 	if not data then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
-	end
-	if table.find(data.PurchaseHistory, receipt.PurchaseId) then
-		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
 	local product = productById[receipt.ProductId]
 	if not product then
@@ -85,17 +88,22 @@ MarketplaceService.ProcessReceipt = function(receipt)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 
-	callbacks.grantProduct(player, product)
-	table.insert(data.PurchaseHistory, receipt.PurchaseId)
-	while #data.PurchaseHistory > 100 do
-		table.remove(data.PurchaseHistory, 1)
+	if not table.find(data.PurchaseHistory, receipt.PurchaseId) then
+		local ok, err = pcall(callbacks.grantProduct, player, product)
+		if not ok then
+			warn("[Monetization] Failed to grant", product.key, err)
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+		while #data.PurchaseHistory >= 100 do
+			table.remove(data.PurchaseHistory, 1)
+		end
+		table.insert(data.PurchaseHistory, receipt.PurchaseId)
 	end
 
-	if not DataService.Save(player) then
-		-- Recorded in memory, so a retry in this session will not grant again.
-		return Enum.ProductPurchaseDecision.NotProcessedYet
-	end
-	return Enum.ProductPurchaseDecision.PurchaseGranted
+	local saved = DataService.ConfirmSavedAsync(player, function(lastSaved)
+		return lastSaved.PurchaseHistory ~= nil and table.find(lastSaved.PurchaseHistory, receipt.PurchaseId) ~= nil
+	end)
+	return if saved then Enum.ProductPurchaseDecision.PurchaseGranted else Enum.ProductPurchaseDecision.NotProcessedYet
 end
 
 Players.PlayerRemoving:Connect(function(player)

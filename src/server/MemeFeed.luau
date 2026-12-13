@@ -5,6 +5,7 @@
 -- dropped if the filter changes it. Roblox also can't display images from the
 -- web, so only names come from here (pictures: see Config.MemeImages).
 local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
 local TextService = game:GetService("TextService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -131,9 +132,47 @@ function MemeFeed.Pick(rarity: number, player: Player): string
 	return fallback[rng:NextInteger(1, #fallback)]
 end
 
+----------------------------------------------------------------------
+-- Meme of the Hour: each time the feed refreshes, one meme is featured.
+-- It shows up more often in crates and digs, and counts triple while featured.
+----------------------------------------------------------------------
+local featured = nil -- { name: string, rarity: number, endsAt: number }
+local pendingRotation = false
+local featuredChanged = Instance.new("BindableEvent")
+MemeFeed.FeaturedChanged = featuredChanged.Event
+
+function MemeFeed.Featured()
+	return featured
+end
+
+local function rotateFeatured()
+	-- The filter needs a player, so wait for one if the server is empty.
+	local anyPlayer = Players:GetPlayers()[1]
+	if not anyPlayer then
+		pendingRotation = true
+		return
+	end
+	pendingRotation = false
+	local rarity = rng:NextInteger(2, 3) -- Spicy or Dank: rare enough to hunt for
+	featured = {
+		name = MemeFeed.Pick(rarity, anyPlayer),
+		rarity = rarity,
+		endsAt = workspace:GetServerTimeNow() + Config.MemeFeedRefresh,
+	}
+	featuredChanged:Fire(featured)
+end
+
+Players.PlayerAdded:Connect(function()
+	if pendingRotation then
+		pendingRotation = false
+		task.spawn(rotateFeatured)
+	end
+end)
+
 task.spawn(function()
 	while true do
 		MemeFeed.Refresh()
+		rotateFeatured()
 		task.wait(Config.MemeFeedRefresh)
 	end
 end)

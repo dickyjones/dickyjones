@@ -12,6 +12,16 @@ The whole game is code, including the map and UI, so it lives in git and builds 
 4. **Collect**: every swing has a small chance to dig up a collectible meme, and you can spend Likes on 3 crates. Your best 3 memes are equipped automatically and boost your multiplier. When someone finds a Legendary, the whole server sees it.
 5. **Rebirth**: reset Likes and upgrades in exchange for a permanent +0.5× multiplier. Your collection is kept.
 
+**First five minutes:** new players get a free starter crate (guaranteed Spicy or better) a few seconds after joining. The first tool upgrade comes at about 40 seconds, and a glowing beam and a bobbing marker point to the POST pad once the camera roll is half full.
+
+**Feel:** every click plays a slash animation, sparks, a swing sound, a small screen shake, and a "+N" at the cursor. Posting gives a big "+N Likes" pop with a sound and a heavier shake. Rare finds play a rising sound and a shake that grows with rarity. The effects are local and cosmetic only (`src/client/Juice.client.luau`).
+
+**Meme of the Hour:** each time the feed refreshes, one live meme (Spicy or Dank) is featured server-wide. It turns up in 10% of crates and digs and counts 3× while featured, and a banner counts down to the next one.
+
+**Server authority:** the server decides every hit, crate roll and price. Clicks are capped at 4 per second on the server (so auto-clickers gain nothing over a fast human), and every remote is rate-limited. The only client input is an action name checked against a fixed list.
+
+**Saving:** [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) (vendored in `src/server/Packages`, Apache-2.0, see `vendor-licenses/`) session-locks each player's data so two servers can never load it at once, which blocks duplication exploits. Robux purchases are only confirmed once the record of them is saved.
+
 ## Memes from the internet
 
 `src/server/MemeFeed.luau` fetches the top 100 memes from the [imgflip API](https://imgflip.com/api) every hour (free, no key needed). Rarity follows popularity:
@@ -45,7 +55,7 @@ So the rarest memes are the most iconic ones, and the lineup shifts as trends ch
 
 Like packs scale with the rebirth multiplier, so they stay worth buying late in the game. Purchases are handled server-side, with receipt de-duplication so nobody is charged without getting the item, or gets it twice.
 
-From a pacing simulation of a free player clicking 4×/sec: the first upgrade comes at about 1 minute and the first rebirth at about 37 minutes (sooner with collectibles).
+From a pacing simulation of a free player clicking 4×/sec: the first upgrade comes at about 40 seconds and the first rebirth at about 37 minutes (sooner with collectibles).
 
 ## Setup
 
@@ -78,19 +88,20 @@ Most Roblox games make R$0. The ones that earn share a few habits, and that's wh
 
 ## Ideas for next updates
 
-- "Meme of the Hour": a server-wide event that gives triple rewards for one live meme
 - A second zone (the Cursed Mines) behind a Likes gate
 - Global leaderboards (OrderedDataStore) for Likes and rebirths
 - Daily login rewards and timed free gifts
 - Trading, and fusing 3 copies of a meme into a Golden version
-- Swap `DataService` for [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) before trading goes in (session locking prevents duplication)
+- Validated remotes ([Blink](https://github.com/1Axen/blink) or [Zap](https://github.com/red-blox/zap)) once there are more than a couple of remotes, e.g. when trading arrives
 
 ## Layout
 
 ```
 src/
   shared/    Config (all tuning + monetization IDs), Stats, Format
-  server/    Main (game loop), MemeFeed (live memes + text filter),
-             DataService (saving), Monetization, World (map + tool)
-  client/    UI (HUD, upgrades, rebirth, meme collection, store)
+  server/    Main (game loop), MemeFeed (live memes, text filter, Meme of the Hour),
+             DataService (ProfileStore saving), Monetization, World (map + tool),
+             Packages/ProfileStore
+  client/    UI (HUD, upgrades, rebirth, collection, store, banner),
+             Juice (click effects, sounds, shake, guide arrow)
 ```
