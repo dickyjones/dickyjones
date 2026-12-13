@@ -1,149 +1,184 @@
--- All game tuning lives here. Balance the economy by editing these tables.
---
--- Naming: in code the mined resource is "Ore" and the currency is "Coins".
--- Players see them as "Memes" (mined, stored in your camera roll) and
--- "Likes" (earned by posting memes).
+-- All game tuning lives here.
 local Config = {}
 
-Config.GameName = "Meme Mine"
+Config.GameName = "Balloon Heist"
 
--- Seconds between swings (the server enforces it, so autoclickers gain nothing).
-Config.SwingCooldown = 0.25
-Config.OreValue = 1 -- likes per meme when posting
-Config.MaxEquippedMemes = 3
-Config.MaxCollection = 60
+----------------------------------------------------------------------
+-- WORLD
+----------------------------------------------------------------------
+Config.MaxPlots = 8 -- also set Max Players to 8 in Game Settings
+Config.HubCenter = Vector3.new(0, 60, 0)
+Config.HubRadius = 75
+Config.PlotRingRadius = 240
+Config.PlotRadius = 32
+Config.PlotBaseHeight = 30
+Config.RiseSpeed = 3 -- studs per second while an island floats up/down
+Config.CloudSeaHeight = -30 -- fall below this and you're sent home
 
--- Chance per swing to dig up a collectible meme for free.
-Config.DiscoverChance = 0.004
+-- How high an island floats above its base height.
+function Config.IslandLift(balloons: number): number
+	return math.min(400, 8 * math.sqrt(math.max(0, balloons)))
+end
 
--- Live meme names come from here (refreshed hourly). Needs
--- Game Settings > Security > Allow HTTP Requests.
-Config.MemeFeedUrl = "https://api.imgflip.com/get_memes"
-Config.MemeFeedRefresh = 3600
+----------------------------------------------------------------------
+-- BALLOONS
+----------------------------------------------------------------------
+Config.StarterBalloons = 10
+Config.FieldBalloons = 24 -- loose balloons on the hub at once
+Config.FieldRespawnSeconds = 3
+Config.GoldenChance = 0.06
+Config.GoldenValue = 10
 
--- Meme of the Hour: chance a crate or dig gives the featured meme, and how
--- much it boosts while featured.
-Config.FeaturedChance = 0.1
-Config.FeaturedBoost = 3
+-- Every tied balloon earns this many coins per second.
+Config.CoinsPerBalloonPerSecond = 0.05
 
--- First five minutes: every new player gets one free crate with at least this rarity.
-Config.StarterCrate = "Basic"
-Config.StarterMinRarity = 2
-
--- Sounds. These are built into the Roblox client; swap in rbxassetid://
--- sounds from the Creator Store for something punchier.
-Config.Sounds = {
-	Swing = "rbxasset://sounds/swoosh.wav",
-	Post = "rbxasset://sounds/electronicpingshort.wav",
-	Meme = "rbxasset://sounds/snap.wav",
-	Button = "rbxasset://sounds/button.wav",
+-- Pumps make balloons for your island automatically (balloons per minute).
+Config.Pumps = {
+	{ name = "Hand Pump", rate = 6, cost = 0 },
+	{ name = "Foot Pump", rate = 15, cost = 120 },
+	{ name = "Electric Pump", rate = 40, cost = 900 },
+	{ name = "Turbo Pump", rate = 100, cost = 6000 },
+	{ name = "Cloud Machine", rate = 250, cost = 35000 },
+	{ name = "Sky Factory", rate = 600, cost = 180000 },
 }
 
--- Optional pictures. Roblox can't show images from the internet, so upload
--- the ones you want (Creator Dashboard > Development Items > Decals) and map
--- meme name -> image asset id here. Memes without one show as a text card.
-Config.MemeImages = {
-	-- ["Drake Hotline Bling"] = 1234567890,
+-- How many balloons you can carry at once.
+Config.Hands = {
+	{ name = "Two Hands", capacity = 10, cost = 0 },
+	{ name = "Basket", capacity = 30, cost = 40 },
+	{ name = "Wagon", capacity = 80, cost = 600 },
+	{ name = "Hot Air Basket", capacity = 200, cost = 5000 },
+	{ name = "Blimp", capacity = 500, cost = 30000 },
 }
+
+-- While you're offline your pump keeps going at half speed, for up to an hour.
+Config.OfflineRate = 0.5
+Config.OfflineCapSeconds = 3600
+
+----------------------------------------------------------------------
+-- HEISTS
+----------------------------------------------------------------------
+Config.StealHoldSeconds = 3
+Config.StealFraction = 0.15 -- share of the island's balloons taken per heist
+Config.StealMinBalloons = 25 -- islands smaller than this can't be robbed
+Config.StealShieldSeconds = 45 -- an island can't be robbed again for this long
+
+Config.PillowRange = 9
+Config.PillowCooldown = 1.2
+Config.DizzySeconds = 1.5
+
+Config.FlightSeconds = 2.5
+Config.HomeCooldown = 8
 
 ----------------------------------------------------------------------
 -- MONETIZATION
--- Create these in the Creator Dashboard (Monetization > Passes / Developer
--- Products), then paste the IDs here. An id of 0 means "not set up yet":
--- the item still shows in the store but cannot be bought.
+-- Passes save time; they can't stop you being robbed. Crates (paid random
+-- items) are cosmetic only, show their odds before purchase, and are hidden
+-- for players in countries where they're restricted (see PolicyService).
+-- Create these in the Creator Dashboard and paste the IDs here.
 ----------------------------------------------------------------------
 Config.GamePasses = {
-	{ key = "DoubleCoins", id = 0, price = 199, name = "2x Likes", description = "Double likes every time you post." },
-	{ key = "AutoMine", id = 0, price = 299, name = "Auto Mine", description = "Mines memes for you every second, hands free." },
-	{ key = "MegaBackpack", id = 0, price = 149, name = "Mega Storage", description = "Triple camera roll space, forever." },
-	{ key = "LuckyHatch", id = 0, price = 249, name = "Lucky Crates", description = "2x chance of Dank and Legendary memes." },
+	{ key = "DoubleCoins", id = 0, price = 199, name = "2x Coins", description = "Your balloons earn double coins." },
+	{ key = "MegaPump", id = 0, price = 249, name = "Mega Pump", description = "Your pump makes balloons twice as fast." },
+	{ key = "BigHands", id = 0, price = 149, name = "Big Hands", description = "Carry twice as many balloons." },
 }
 
--- Rewards scale with the rebirth multiplier, so packs stay worth buying late game.
+-- Rewards scale with your pump level, so packs stay useful.
 Config.Products = {
-	{ key = "CoinsSmall", id = 0, price = 49, name = "Small Like Boost", description = "Instant likes.", coins = 5000 },
-	{ key = "CoinsMedium", id = 0, price = 149, name = "Trending Boost", description = "Lots of instant likes.", coins = 25000 },
-	{ key = "CoinsLarge", id = 0, price = 399, name = "Gone Viral", description = "A mountain of likes.", coins = 100000 },
+	{ key = "CoinsSmall", id = 0, price = 49, name = "Coin Pouch", description = "Instant coins.", coins = 1000 },
+	{ key = "CoinsLarge", id = 0, price = 199, name = "Coin Chest", description = "Lots of instant coins.", coins = 6000 },
+	{ key = "CrateKey", id = 0, price = 49, name = "Mystery Crate", description = "Open one Mystery Crate.", crate = true },
+	{ key = "ShopReroll", id = 0, price = 19, name = "Shop Reroll", description = "New skins in the Daily Shop.", reroll = true },
 }
+
+----------------------------------------------------------------------
+-- BALLOON SKINS (cosmetic): from Mystery Crates or the Daily Shop.
+-- Your equipped skin colors your island's balloons and the ones you carry.
+----------------------------------------------------------------------
+Config.Rarities = {
+	{ name = "Common", color = Color3.fromRGB(200, 200, 200), odds = 55, refund = 100, shopPrice = 800 },
+	{ name = "Rare", color = Color3.fromRGB(80, 160, 255), odds = 28, refund = 300, shopPrice = 2500 },
+	{ name = "Epic", color = Color3.fromRGB(190, 90, 255), odds = 12, refund = 800, shopPrice = 7000 },
+	{ name = "Legendary", color = Color3.fromRGB(255, 200, 40), odds = 4.5, refund = 2500, shopPrice = 20000 },
+	{ name = "Mythic", color = Color3.fromRGB(255, 80, 120), odds = 0.5, refund = 8000, shopPrice = 60000 },
+}
+
+Config.Skins = {
+	{ id = "Party", name = "Party Mix", rarity = 1 }, -- everyone starts with this
+	{ id = "Bubblegum", name = "Bubblegum", rarity = 1, colors = { Color3.fromRGB(255, 150, 200), Color3.fromRGB(255, 190, 220) } },
+	{ id = "Ocean", name = "Ocean", rarity = 1, colors = { Color3.fromRGB(60, 140, 255), Color3.fromRGB(90, 220, 240) } },
+	{ id = "Lemon", name = "Lemonade", rarity = 1, colors = { Color3.fromRGB(255, 240, 90), Color3.fromRGB(255, 255, 200) } },
+	{ id = "Forest", name = "Forest", rarity = 2, colors = { Color3.fromRGB(40, 160, 70), Color3.fromRGB(140, 220, 90) } },
+	{ id = "Sunset", name = "Sunset", rarity = 2, colors = { Color3.fromRGB(255, 120, 60), Color3.fromRGB(255, 70, 120), Color3.fromRGB(255, 190, 80) } },
+	{ id = "Chrome", name = "Chrome", rarity = 2, colors = { Color3.fromRGB(220, 220, 230) }, material = "Foil" },
+	{ id = "Glow", name = "Glow Stick", rarity = 3, colors = { Color3.fromRGB(120, 255, 120), Color3.fromRGB(120, 255, 255) }, neon = true },
+	{ id = "Candy", name = "Candy Shop", rarity = 3, colors = { Color3.fromRGB(255, 90, 90), Color3.new(1, 1, 1) }, neon = true },
+	{ id = "Gold", name = "Solid Gold", rarity = 4, colors = { Color3.fromRGB(255, 200, 60) }, material = "Foil" },
+	{ id = "Rainbow", name = "Rainbow", rarity = 4, rainbow = true },
+	{ id = "Galaxy", name = "Galaxy", rarity = 5, colors = { Color3.fromRGB(60, 20, 120), Color3.fromRGB(150, 60, 255), Color3.fromRGB(255, 120, 255) }, neon = true },
+}
+
+Config.CrateCoinCost = 2500
+Config.CratePity = 10 -- Epic or better guaranteed at least every 10 crates
+Config.ShopOffers = 3
+Config.ShopRerollCost = 500 -- coins, after the free daily reroll
 
 -- For testing in Studio: pretend the player owns every game pass.
 Config.StudioOwnsAllPasses = false
 
-----------------------------------------------------------------------
--- UPGRADES
-----------------------------------------------------------------------
-Config.Pickaxes = {
-	{ name = "Plastic Spoon", power = 1, cost = 0, color = Color3.fromRGB(240, 240, 240) },
-	{ name = "Rusty Pick", power = 3, cost = 60, color = Color3.fromRGB(140, 100, 70) },
-	{ name = "Gold Pick", power = 8, cost = 1200, color = Color3.fromRGB(255, 200, 60) },
-	{ name = "Diamond Pick", power = 20, cost = 8000, color = Color3.fromRGB(120, 220, 255) },
-	{ name = "Keyboard Smasher", power = 50, cost = 45000, color = Color3.fromRGB(60, 60, 70) },
-	{ name = "Laser Drill", power = 130, cost = 250000, color = Color3.fromRGB(255, 50, 80) },
-	{ name = "Quantum Drill", power = 350, cost = 1500000, color = Color3.fromRGB(160, 80, 255) },
-	{ name = "Galaxy Brain Drill", power = 1000, cost = 10000000, color = Color3.fromRGB(255, 120, 255) },
+-- Sounds built into the Roblox client; swap in rbxassetid:// sounds from
+-- the Creator Store for something punchier.
+Config.Sounds = {
+	Pop = "rbxasset://sounds/electronicpingshort.wav",
+	Bonk = "rbxasset://sounds/swoosh.wav",
+	Alert = "rbxasset://sounds/button.wav",
+	Tie = "rbxasset://sounds/snap.wav",
 }
 
--- Where mined memes are stored until you post them.
-Config.Backpacks = {
-	{ name = "Flip Phone", capacity = 40, cost = 0 },
-	{ name = "Cracked Phone", capacity = 100, cost = 200 },
-	{ name = "Smartphone", capacity = 400, cost = 2000 },
-	{ name = "Laptop", capacity = 1500, cost = 15000 },
-	{ name = "External Hard Drive", capacity = 6000, cost = 90000 },
-	{ name = "Server Rack", capacity = 25000, cost = 600000 },
-	{ name = "The Cloud", capacity = 120000, cost = 4000000 },
+Config.BalloonColors = {
+	Color3.fromRGB(255, 80, 90),
+	Color3.fromRGB(255, 170, 40),
+	Color3.fromRGB(255, 230, 70),
+	Color3.fromRGB(90, 210, 110),
+	Color3.fromRGB(70, 170, 255),
+	Color3.fromRGB(180, 110, 255),
+	Color3.fromRGB(255, 120, 200),
 }
 
-----------------------------------------------------------------------
--- REBIRTH: resets likes, memes, tool and storage; keeps your collection.
-----------------------------------------------------------------------
-function Config.RebirthCost(rebirths: number): number
-	return math.floor(30000 * 2.5 ^ rebirths)
-end
-
-function Config.RebirthMultiplier(rebirths: number): number
-	return 1 + rebirths * 0.5
-end
-
-----------------------------------------------------------------------
--- COLLECTIBLE MEMES
--- Live memes are ranked by popularity: the top 10 are Legendary, 11-30
--- Dank, 31-60 Spicy, the rest Normie. A meme's bonus is its rarity bonus
--- times the power of the crate (or dig site) it came from.
-----------------------------------------------------------------------
-Config.Rarities = {
-	{ name = "Normie", color = Color3.fromRGB(200, 200, 200), bonus = 0.2, topRank = 100 },
-	{ name = "Spicy", color = Color3.fromRGB(80, 160, 255), bonus = 0.5, topRank = 60 },
-	{ name = "Dank", color = Color3.fromRGB(190, 90, 255), bonus = 1, topRank = 30 },
-	{ name = "Legendary", color = Color3.fromRGB(255, 200, 40), bonus = 3, topRank = 10 },
-}
-
--- weights are relative odds for Normie, Spicy, Dank, Legendary.
-Config.Crates = {
-	{ id = "Basic", name = "Meme Crate", cost = 500, power = 1, color = Color3.fromRGB(190, 170, 140), weights = { 60, 28, 10, 2 } },
-	{ id = "Viral", name = "Viral Crate", cost = 15000, power = 5, color = Color3.fromRGB(255, 90, 60), weights = { 50, 32, 14, 4 } },
-	{ id = "Cursed", name = "Cursed Crate", cost = 400000, power = 30, color = Color3.fromRGB(140, 110, 255), weights = { 40, 35, 19, 6 } },
-}
-
--- Memes dug up while mining use this crate's odds, based on tool level.
-function Config.DigCrateFor(pickaxeLevel: number)
-	if pickaxeLevel >= 7 then
-		return Config.Crates[3]
-	elseif pickaxeLevel >= 4 then
-		return Config.Crates[2]
-	end
-	return Config.Crates[1]
-end
-
--- Lookup tables built from the lists above.
-Config.CratesById = {}
-for _, crate in Config.Crates do
-	Config.CratesById[crate.id] = crate
+Config.SkinsById = {}
+for _, skin in Config.Skins do
+	Config.SkinsById[skin.id] = skin
 end
 
 Config.GamePassesByKey = {}
 for _, pass in Config.GamePasses do
 	Config.GamePassesByKey[pass.key] = pass
+end
+
+-- The color and material of balloon number i (of total) for a skin.
+function Config.SkinLook(skinId: string, i: number, total: number): (Color3, Enum.Material)
+	local skin = Config.SkinsById[skinId] or Config.SkinsById.Party
+	local material = Enum.Material.SmoothPlastic
+	if skin.neon then
+		material = Enum.Material.Neon
+	elseif skin.material then
+		material = Enum.Material[skin.material]
+	end
+	if skin.rainbow then
+		return Color3.fromHSV((i / math.max(1, total)) % 1, 0.85, 1), Enum.Material.Neon
+	end
+	local colors = skin.colors or Config.BalloonColors
+	return colors[(i - 1) % #colors + 1], material
+end
+
+function Config.PumpRate(level: number, hasMegaPump: boolean?): number
+	local pump = Config.Pumps[level] or Config.Pumps[1]
+	return pump.rate * (hasMegaPump and 2 or 1)
+end
+
+function Config.Capacity(level: number, hasBigHands: boolean?): number
+	local hands = Config.Hands[level] or Config.Hands[1]
+	return hands.capacity * (hasBigHands and 2 or 1)
 end
 
 return Config

@@ -1,107 +1,90 @@
-# Meme Mine ⛏️😂
+# Balloon Heist 🎈
 
-A Roblox mining simulator where you mine **memes**. Dig them up, post them for Likes, upgrade your gear, and collect rare memes. The rare memes come from a **live feed of today's most popular memes on the internet**.
+A kid-friendly Roblox multiplayer game. Collect balloons, tie them to your floating island so it rises into the sky, sneak onto other islands to steal their balloons, and bonk thieves with your pillow.
 
-The whole game is code, including the map and UI, so it lives in git and builds with [Rojo](https://rojo.space).
+The whole game is code, including the world and UI, so it lives in git and builds with [Rojo](https://rojo.space).
 
-## The loop
+## How it plays
 
-1. **Mine**: click with your tool. Each swing gives `tool power × multiplier` memes.
-2. **Post**: step on the green POST pad. Memes become Likes, the currency.
-3. **Upgrade**: 8 tools (Plastic Spoon up to Galaxy Brain Drill) and 7 storage tiers (Flip Phone up to The Cloud).
-4. **Collect**: every swing has a small chance to dig up a collectible meme, and you can spend Likes on 3 crates. Your best 3 memes are equipped automatically and boost your multiplier. When someone finds a Legendary, the whole server sees it.
-5. **Rebirth**: reset Likes and upgrades in exchange for a permanent +0.5× multiplier. Your collection is kept.
+- **Collect:** loose balloons float over the big hub island (sometimes a golden one worth 10). Walk into them to grab them, up to your carry limit.
+- **Tie:** go home and tie them to the glowing post on your island. More balloons make your island float higher (the leaderboard shows balloons).
+  - **Ways home:** the **Fly Home** button, or a hub launcher (each points to one player's island).
+- **Earn:** every tied balloon earns coins every second, and your pump makes new balloons automatically. It keeps going at half speed for up to an hour while you're offline.
+- **Upgrade:** better pumps (Hand Pump up to Sky Factory) and bigger carry limits (Two Hands up to Blimp).
+- **Heist:** fly to someone's island, hold E at their post for 3 seconds, and grab 15% of their balloons. The owner gets an alert. Thieves can't use Fly Home: they have to take the island's "To Hub" pad and then their own launcher, while a bright **THIEF!** tag shows through walls.
+- **Defend:** everyone has a pillow. Bonk a thief and they get dizzy for a moment and drop the balloons, which float back to their owner. You get coins for stopping them.
+- **Kid-friendly safety:**
+  - Islands under 25 balloons can't be robbed.
+  - An island can't be robbed again for 45 seconds after a heist.
+  - Players who leave can't be robbed, because their island leaves with them.
+  - Falling off just sends you home.
 
-**First five minutes:** new players get a free starter crate (guaranteed Spicy or better) a few seconds after joining. The first tool upgrade comes at about 40 seconds, and a glowing beam and a bobbing marker point to the POST pad once the camera roll is half full.
+**Controls:** standard Roblox controls only. Move with WASD or the thumbstick, press E or tap for prompts, and click or tap with the pillow equipped (press 1 to equip). It works on PC, mobile, tablet and console.
 
-**Feel:** every click plays a slash animation, sparks, a swing sound, a small screen shake, and a "+N" at the cursor. Posting gives a big "+N Likes" pop with a sound and a heavier shake. Rare finds play a rising sound and a shake that grows with rarity. The effects are local and cosmetic only (`src/client/Juice.client.luau`).
+## Skins, crates and rerolls
 
-**Meme of the Hour:** each time the feed refreshes, one live meme (Spicy or Dank) is featured server-wide. It turns up in 10% of crates and digs and counts 3× while featured, and a banner counts down to the next one.
+**Balloon skins** (12, from Common to Mythic) change the color of your island's balloons and the ones you carry. They're **cosmetic only** and never give an advantage.
 
-**Server authority:** the server decides every hit, crate roll and price. Clicks are capped at 4 per second on the server (so auto-clickers gain nothing over a fast human), and every remote is rate-limited. The only client input is an action name checked against a fixed list.
+- **Mystery Crate:** one random skin, for 2,500 coins or Robux. The odds are shown on screen before buying. Epic or better is guaranteed at least every 10 crates, and duplicates refund coins.
+- **Daily Shop:** 3 skins you can buy outright for coins. You get one free reroll a day; after that, rerolls cost 500 coins or a small Robux product.
 
-**Saving:** [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) (vendored in `src/server/Packages`, Apache-2.0, see `vendor-licenses/`) session-locks each player's data so two servers can never load it at once, which blocks duplication exploits. Robux purchases are only confirmed once the record of them is saved.
+**Roblox rules for paid random items** (anything random bought with Robux, or with coins that can be bought with Robux). The game follows these:
+1. **Odds are shown before purchase** (the Crates panel).
+2. **Crates are hidden for players where they're restricted by law.** The game checks `PolicyService:GetPolicyInfoForPlayerAsync` (`ArePaidRandomItemsRestricted`) and defaults to hidden if the check fails. The Daily Shop isn't random, so it stays available.
+3. **The maturity questionnaire:** when you publish, answer **yes** to paid random items.
 
-## Memes from the internet
-
-`src/server/MemeFeed.luau` fetches the top 100 memes from the [imgflip API](https://imgflip.com/api) every hour (free, no key needed). Rarity follows popularity:
-
-| Rank | Rarity |
-|---|---|
-| 1–10 | Legendary |
-| 11–30 | Dank |
-| 31–60 | Spicy |
-| 61–100 | Normie |
-
-So the rarest memes are the most iconic ones, and the lineup shifts as trends change.
-
-**Roblox rules this has to follow:**
-- **Text filter.** Roblox requires text from outside Roblox to go through its filter before players see it. Every live name is checked with `TextService`, and any name the filter changes is skipped.
-- **No web images.** Roblox games can't display images from the internet; only images uploaded to Roblox (which pass its moderation) can be shown. Collectibles show as name cards unless you upload a picture and add it to `Config.MemeImages`.
-  - Most meme templates are stills from movies, TV or photos that other people own. Uploading them risks copyright takedowns and moderation strikes on your account. The safe route is original art, like your own drawings or AI art of the *idea* of each meme.
-- **Fallback list.** If HTTP is off or the site is down, the game uses a built-in list of 20 memes, so it never breaks.
-
-**Turn on HTTP:** Game Settings → Security → *Allow HTTP Requests*.
-
-## Making money (Robux)
+## Robux items
 
 | Item | Type | Placeholder price |
 |---|---|---|
-| 2x Likes | Game pass | R$199 |
-| Auto Mine | Game pass | R$299 |
-| Mega Storage (3× capacity) | Game pass | R$149 |
-| Lucky Crates (2× Dank/Legendary odds) | Game pass | R$249 |
-| Small Like Boost / Trending Boost / Gone Viral | Dev product (repeatable) | R$49 / 149 / 399 |
+| 2x Coins | Game pass | R$199 |
+| Mega Pump (2× pump speed) | Game pass | R$249 |
+| Big Hands (2× carry) | Game pass | R$149 |
+| Coin Pouch / Coin Chest | Dev product (repeatable) | R$49 / 199 |
+| Mystery Crate | Dev product (repeatable) | R$49 |
+| Shop Reroll | Dev product (repeatable) | R$19 |
 
-Like packs scale with the rebirth multiplier, so they stay worth buying late in the game. Purchases are handled server-side, with receipt de-duplication so nobody is charged without getting the item, or gets it twice.
-
-From a pacing simulation of a free player clicking 4×/sec: the first upgrade comes at about 40 seconds and the first rebirth at about 37 minutes (sooner with collectibles).
+Coin packs scale with your pump level. No pass protects you from being robbed, so paying saves time but can't win the game. Purchases are handled server-side and only confirmed once saved.
 
 ## Setup
 
 1. Install [Rokit](https://github.com/rojo-rbx/rokit), then run `rokit install` in this folder (installs Rojo 7.4.4).
 2. Install the Rojo plugin in Roblox Studio (`rojo plugin install`).
-3. Run `rojo serve`, open a new Baseplate in Studio, and click **Connect** in the Rojo plugin. Delete the default Baseplate, because the game builds its own map.
-   - Or build a place file: `rojo build -o MemeMine.rbxlx` and open it.
-4. **Game Settings → Security**: turn on *Enable Studio Access to API Services* (saving) and *Allow HTTP Requests* (the live meme feed).
-5. Press Play.
+3. Run `rojo serve`, open a new Baseplate in Studio, and click **Connect** in the Rojo plugin. Delete the default Baseplate, because the game builds its own world.
+   - Or build a place file: `rojo build -o BalloonHeist.rbxlx` and open it.
+4. **Game Settings → Security**: turn on *Enable Studio Access to API Services* so saving works while testing.
+5. Press Play. To test heists, use **Test → Clients and Servers** with 2 players.
 
-To test paid features in Studio, set `Config.StudioOwnsAllPasses = true`. To see collectibles quickly, raise `Config.DiscoverChance`.
+To test paid features in Studio, set `Config.StudioOwnsAllPasses = true`.
 
 ## Going live
 
-1. **Publish** from Studio (File → Publish to Roblox), then turn on the two settings above for the published game too.
-2. **Create the passes and products** in the [Creator Dashboard](https://create.roblox.com/dashboard/creations) → your experience → Monetization. Paste each ID into `src/shared/Config.luau` (`id = 0` → the real ID). The in-game store shows real prices automatically.
-3. **Add an icon, thumbnails and a description.** These decide whether people click. "Mine memes" is a strong hook, so make the thumbnail show it.
-4. Set the experience to **Public**, and fill in the maturity questionnaire.
+1. **Publish** from Studio (File → Publish to Roblox).
+2. **Set Max Players to 8** under Game Settings → Places, to match the 8 islands. If a server is somehow full, a 9th player is told to join another server.
+3. **Create the passes and products** in the [Creator Dashboard](https://create.roblox.com/dashboard/creations) → your experience → Monetization, and paste each ID into `src/shared/Config.luau`.
+4. **Fill in the maturity questionnaire** (yes to paid random items; no violence). Then add an icon, thumbnails and a description, and set it to Public.
 
-## Honest notes on "getting rich"
+## Technical notes
 
-Most Roblox games make R$0. The ones that earn share a few habits, and that's where the effort should go after launch:
-
-- **Retention comes before monetization.** Watch Day-1 and Day-7 retention in the Analytics dashboard.
-- **The thumbnail and icon decide your click-through rate.** Test several versions.
-- **Update every week or two.** The live feed keeps collectibles fresh for free; add zones, tools and events on top.
-- **Get some initial traffic** with Ads Manager. The algorithm needs players before it promotes you.
-- **Premium Payouts**: you earn for time Premium members spend in your game, even with no purchases.
-- **Cashing out** goes through DevEx: you need at least 30,000 earned Robux and a verified, 13+ account in good standing. Check Roblox's current DevEx rate and terms.
+- **Server authority:** the server decides every pickup, steal, bonk, crate roll and price. Every remote is rate-limited, and the client only sends an action name, plus a skin id or shop slot that's checked against fixed lists.
+- **Saving:** [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) (vendored in `src/server/Packages`, Apache-2.0, see `vendor-licenses/`) session-locks player data, so it can't be duplicated across servers.
 
 ## Ideas for next updates
 
-- A second zone (the Cursed Mines) behind a Likes gate
-- Global leaderboards (OrderedDataStore) for Likes and rebirths
-- Daily login rewards and timed free gifts
-- Trading, and fusing 3 copies of a meme into a Golden version
-- Validated remotes ([Blink](https://github.com/1Axen/blink) or [Zap](https://github.com/red-blox/zap)) once there are more than a couple of remotes, e.g. when trading arrives
+- Island decorations bought with coins (fences, flags, a cannon that "shoots" confetti)
+- Guard dogs or trap balloons for defense
+- Weekly events (double golden balloons, a giant balloon boss on the hub)
+- A global leaderboard for the highest island ever (OrderedDataStore)
+- Daily login rewards
 
 ## Layout
 
 ```
 src/
-  shared/    Config (all tuning + monetization IDs), Stats, Format
-  server/    Main (game loop), MemeFeed (live memes, text filter, Meme of the Hour),
-             DataService (ProfileStore saving), Monetization, World (map + tool),
-             Packages/ProfileStore
-  client/    UI (HUD, upgrades, rebirth, collection, store, banner),
-             Juice (click effects, sounds, shake, guide arrow)
+  shared/    Config (all tuning, skins, crate odds, monetization IDs), Format
+  server/    Main (game loop), Islands (world + island heights), Flight (balloon rides),
+             Field (loose balloons), Crates (crates + Daily Shop + PolicyService),
+             DataService (ProfileStore saving), Monetization, Packages/ProfileStore
+  client/    UI (HUD, upgrades, crates, skins, shop, store, reveal popup),
+             Effects (sounds, shake, prompts, guide beam, floating numbers)
 ```
