@@ -1,4 +1,5 @@
--- Game loop: mine -> sell -> upgrade -> rebirth, plus egg hatching.
+-- Game loop: mine memes -> post them for likes -> upgrade -> rebirth,
+-- plus collectible memes from crates and lucky digs.
 -- The server owns every number; the client only asks.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +12,7 @@ local Format = require(Shared.Format)
 local DataService = require(script.Parent.DataService)
 local Monetization = require(script.Parent.Monetization)
 local World = require(script.Parent.World)
+local MemeFeed = require(script.Parent.MemeFeed)
 
 -- Remotes
 local remotes = Instance.new("Folder")
@@ -60,7 +62,7 @@ local function pushState(player: Player)
 
 	local leaderstats = player:FindFirstChild("leaderstats")
 	if leaderstats then
-		leaderstats.Coins.Value = data.Coins
+		leaderstats.Likes.Value = data.Coins
 		leaderstats.Rebirths.Value = data.Rebirths
 	end
 
@@ -71,8 +73,9 @@ local function pushState(player: Player)
 		Rebirths = data.Rebirths,
 		PickaxeLevel = data.PickaxeLevel,
 		BackpackLevel = data.BackpackLevel,
-		Pets = data.Pets,
+		Collection = data.Collection,
 		Passes = passes,
+		FeedLive = MemeFeed.IsLive(),
 		Capacity = Stats.Capacity(data, passes.MegaBackpack),
 		OrePerSwing = Stats.OrePerSwing(data),
 		Multiplier = Stats.Multiplier(data),
@@ -82,6 +85,49 @@ end
 ----------------------------------------------------------------------
 -- Core actions
 ----------------------------------------------------------------------
+-- Rolls a rarity from a crate's weights (Lucky Crates doubles Dank and Legendary).
+local function rollRarity(player: Player, crate): number
+	local lucky = Monetization.Has(player, "LuckyHatch")
+	local function weight(index)
+		return crate.weights[index] * ((lucky and index >= 3) and 2 or 1)
+	end
+	local total = 0
+	for index = 1, #crate.weights do
+		total += weight(index)
+	end
+	local roll = rng:NextNumber() * total
+	for index = 1, #crate.weights do
+		roll -= weight(index)
+		if roll <= 0 then
+			return index
+		end
+	end
+	return #crate.weights
+end
+
+-- Adds a collectible meme and tells everyone if it's Legendary.
+local function awardMeme(player: Player, data, crate, verb: string)
+	local rarityIndex = rollRarity(player, crate)
+	local name = MemeFeed.Pick(rarityIndex, player) -- may yield (text filter)
+	if not player.Parent then
+		return
+	end
+	local meme = { n = name, r = rarityIndex, c = crate.id }
+	table.insert(data.Collection, meme)
+
+	local rarity = Config.Rarities[rarityIndex]
+	local percent = math.floor(Stats.MemeBonus(meme) * 100 + 0.5)
+	notify(player, string.format('You %s a %s meme: "%s"! (+%d%%)', verb, rarity.name, name, percent), "meme:" .. rarityIndex)
+	if rarityIndex == #Config.Rarities then
+		for _, other in Players:GetPlayers() do
+			if other ~= player then
+				notify(other, string.format('%s found a LEGENDARY meme: "%s"!', player.DisplayName, name), "meme:" .. rarityIndex)
+			end
+		end
+	end
+	pushState(player)
+end
+
 local function mine(player: Player)
 	local data = DataService.Get(player)
 	if not data then
@@ -92,7 +138,7 @@ local function mine(player: Player)
 		local now = os.clock()
 		if now - (lastFullWarning[player] or 0) > 4 then
 			lastFullWarning[player] = now
-			notify(player, "Backpack full! Go sell your ore.", "bad")
+			notify(player, "Camera roll full! Go post your memes.", "bad")
 		end
 		return
 	end
@@ -100,6 +146,10 @@ local function mine(player: Player)
 	data.Ore = math.min(capacity, data.Ore + gain)
 	data.TotalOre += gain
 	pushState(player)
+
+	if #data.Collection < Config.MaxCollection and rng:NextNumber() < Config.DiscoverChance then
+		task.spawn(awardMeme, player, data, Config.DigCrateFor(data.PickaxeLevel), "dug up")
+	end
 end
 
 local function sell(player: Player)
@@ -113,14 +163,14 @@ local function sell(player: Player)
 	end
 	data.Coins += coins
 	data.Ore = 0
-	notify(player, "+" .. Format.Number(coins) .. " coins", "good")
+	notify(player, "Posted! +" .. Format.Number(coins) .. " likes", "good")
 	pushState(player)
 end
 
-local function hatch(player: Player, eggId: string)
+local function openCrate(player: Player, crateId: string)
 	local data = DataService.Get(player)
-	local egg = Config.EggsById[eggId]
-	if not data or not egg then
+	local crate = Config.CratesById[crateId]
+	if not data or not crate then
 		return
 	end
 	local now = os.clock()
@@ -129,42 +179,16 @@ local function hatch(player: Player, eggId: string)
 	end
 	lastHatch[player] = now
 
-	if #data.Pets >= Config.MaxPets then
-		notify(player, "Your pet inventory is full!", "bad")
+	if #data.Collection >= Config.MaxCollection then
+		notify(player, "Your meme collection is full!", "bad")
 		return
 	end
-	if data.Coins < egg.cost then
-		notify(player, "You need " .. Format.Number(egg.cost - data.Coins) .. " more coins.", "bad")
+	if data.Coins < crate.cost then
+		notify(player, "You need " .. Format.Number(crate.cost - data.Coins) .. " more likes.", "bad")
 		return
 	end
-	data.Coins -= egg.cost
-
-	local lucky = Monetization.Has(player, "LuckyHatch")
-	local total = 0
-	for _, pet in egg.pets do
-		total += pet.weight * ((lucky and pet.rarity >= 3) and 2 or 1)
-	end
-	local roll = rng:NextNumber() * total
-	local result = egg.pets[#egg.pets]
-	for _, pet in egg.pets do
-		roll -= pet.weight * ((lucky and pet.rarity >= 3) and 2 or 1)
-		if roll <= 0 then
-			result = pet
-			break
-		end
-	end
-
-	table.insert(data.Pets, result.name)
-	local rarity = Config.Rarities[result.rarity]
-	notify(player, "You hatched a " .. rarity.name .. " " .. result.name .. "! (+" .. math.floor(result.bonus * 100 + 0.5) .. "%)", "pet:" .. result.rarity)
-	if result.rarity == #Config.Rarities then
-		for _, other in Players:GetPlayers() do
-			if other ~= player then
-				notify(other, player.DisplayName .. " hatched a LEGENDARY " .. result.name .. "!", "pet:" .. result.rarity)
-			end
-		end
-	end
-	pushState(player)
+	data.Coins -= crate.cost
+	awardMeme(player, data, crate, "unboxed")
 end
 
 local actions = {}
@@ -172,10 +196,10 @@ local actions = {}
 function actions.BuyPickaxe(player: Player, data)
 	local nextPick = Config.Pickaxes[data.PickaxeLevel + 1]
 	if not nextPick then
-		return false, "You have the best pickaxe!"
+		return false, "You have the best tool!"
 	end
 	if data.Coins < nextPick.cost then
-		return false, "Not enough coins."
+		return false, "Not enough likes."
 	end
 	data.Coins -= nextPick.cost
 	data.PickaxeLevel += 1
@@ -186,10 +210,10 @@ end
 function actions.BuyBackpack(_player: Player, data)
 	local nextPack = Config.Backpacks[data.BackpackLevel + 1]
 	if not nextPack then
-		return false, "You have the biggest backpack!"
+		return false, "You have the most storage!"
 	end
 	if data.Coins < nextPack.cost then
-		return false, "Not enough coins."
+		return false, "Not enough likes."
 	end
 	data.Coins -= nextPack.cost
 	data.BackpackLevel += 1
@@ -199,7 +223,7 @@ end
 function actions.Rebirth(player: Player, data)
 	local cost = Config.RebirthCost(data.Rebirths)
 	if data.Coins < cost then
-		return false, "You need " .. Format.Number(cost) .. " coins to rebirth."
+		return false, "You need " .. Format.Number(cost) .. " likes to rebirth."
 	end
 	data.Rebirths += 1
 	data.Coins = 0
@@ -243,9 +267,9 @@ world.sellPad.Touched:Connect(function(hit)
 	sell(player)
 end)
 
-for eggId, prompt in world.eggPrompts do
+for crateId, prompt in world.cratePrompts do
 	prompt.Triggered:Connect(function(player)
-		hatch(player, eggId)
+		openCrate(player, crateId)
 	end)
 end
 
@@ -290,7 +314,7 @@ local function onPlayerAdded(player: Player)
 	local leaderstats = Instance.new("Folder")
 	leaderstats.Name = "leaderstats"
 	local coins = Instance.new("NumberValue")
-	coins.Name = "Coins"
+	coins.Name = "Likes"
 	coins.Parent = leaderstats
 	local rebirths = Instance.new("IntValue")
 	rebirths.Name = "Rebirths"
@@ -332,7 +356,7 @@ Monetization.Init({
 		if product.coins then
 			local amount = math.floor(product.coins * Config.RebirthMultiplier(data.Rebirths))
 			data.Coins += amount
-			notify(player, "+" .. Format.Number(amount) .. " coins. Thank you!", "good")
+			notify(player, "+" .. Format.Number(amount) .. " likes. Thank you!", "good")
 		end
 		pushState(player)
 	end,

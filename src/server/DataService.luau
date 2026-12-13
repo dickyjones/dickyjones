@@ -16,7 +16,7 @@ local TEMPLATE = {
 	Rebirths = 0,
 	PickaxeLevel = 1,
 	BackpackLevel = 1,
-	Pets = {},
+	Collection = {},
 	PurchaseHistory = {},
 }
 

@@ -65,7 +65,7 @@ local function stroke(thickness: number?)
 	})
 end
 
-local function label(props)
+local function label(props, children)
 	local defaults = {
 		BackgroundTransparency = 1,
 		Font = FONT,
@@ -76,7 +76,7 @@ local function label(props)
 	for k, v in props do
 		defaults[k] = v
 	end
-	local l = make("TextLabel", defaults)
+	local l = make("TextLabel", defaults, children)
 	make("UIStroke", { Color = COLORS.stroke, Thickness = 1.5, Parent = l })
 	return l
 end
@@ -146,14 +146,14 @@ local coinsLabel = label({
 	Size = UDim2.new(1, -28, 0, 34),
 	TextSize = 30,
 	TextColor3 = COLORS.gold,
-	Text = "Coins: 0",
+	Text = "Likes: 0",
 	Parent = statsFrame,
 })
 local oreLabel = label({
 	Position = UDim2.fromOffset(14, 44),
 	Size = UDim2.new(1, -28, 0, 24),
 	TextColor3 = COLORS.ore,
-	Text = "Ore: 0 / 40",
+	Text = "Memes: 0 / 40",
 	Parent = statsFrame,
 })
 local barBack = make("Frame", {
@@ -182,7 +182,7 @@ local hint = label({
 	Size = UDim2.fromOffset(600, 30),
 	TextXAlignment = Enum.TextXAlignment.Center,
 	TextSize = 22,
-	Text = "Click to mine ore, then step on the green SELL pad!",
+	Text = "Click to mine memes, then step on the green POST pad!",
 	Parent = gui,
 })
 scaleRoot(hint)
@@ -213,8 +213,8 @@ local function toast(text: string, kind: string?)
 		color = COLORS.good
 	elseif kind == "bad" then
 		color = COLORS.bad
-	elseif kind and string.sub(kind, 1, 4) == "pet:" then
-		local rarity = Config.Rarities[tonumber(string.sub(kind, 5)) or 1]
+	elseif kind and string.sub(kind, 1, 5) == "meme:" then
+		local rarity = Config.Rarities[tonumber(string.sub(kind, 6)) or 1]
 		color = rarity and rarity.color or color
 	end
 	toastOrder += 1
@@ -252,7 +252,7 @@ local function toast(text: string, kind: string?)
 	end
 end
 
--- Floating "+N" when ore is mined
+-- Floating "+N" when memes are mined
 local function floatGain(amount: number)
 	local l = label({
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -397,8 +397,8 @@ local rebirthButton = button({
 	request("Rebirth")
 end)
 
--- Pets
-local petsContent = createPanel("Pets", "Pets")
+-- Meme collection
+local petsContent = createPanel("Memes", "Meme Collection")
 local petsInfo = label({ Size = UDim2.new(1, 0, 0, 24), TextSize = 18, TextColor3 = COLORS.muted, Parent = petsContent })
 local petsScroll = make("ScrollingFrame", {
 	Position = UDim2.fromOffset(0, 30),
@@ -410,7 +410,7 @@ local petsScroll = make("ScrollingFrame", {
 	Parent = petsContent,
 }, {
 	make("UIGridLayout", {
-		CellSize = UDim2.fromOffset(108, 90),
+		CellSize = UDim2.fromOffset(140, 130),
 		CellPadding = UDim2.fromOffset(8, 8),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}),
@@ -481,7 +481,7 @@ end
 for _, product in Config.Products do
 	order += 1
 	local item = table.clone(product)
-	item.description = product.description .. " (" .. Format.Number(product.coins) .. "+ coins)"
+	item.description = product.description .. " (" .. Format.Number(product.coins) .. "+ likes)"
 	storeRow(order, item, Enum.InfoType.Product, function()
 		if product.id == 0 then
 			toast("This product isn't set up yet (add its ID in Config).", "bad")
@@ -506,7 +506,7 @@ scaleRoot(menu)
 local menuItems = {
 	{ name = "Shop", text = "Upgrades", color = COLORS.accent },
 	{ name = "Rebirth", text = "Rebirth", color = Color3.fromRGB(150, 80, 255) },
-	{ name = "Pets", text = "Pets", color = Color3.fromRGB(60, 150, 255) },
+	{ name = "Memes", text = "Memes", color = Color3.fromRGB(60, 150, 255) },
 	{ name = "Store", text = "R$ Store", color = COLORS.robux },
 }
 for i, item in menuItems do
@@ -529,72 +529,77 @@ local function setBuyButton(b: TextButton, canAfford: boolean, text: string)
 	b.BackgroundColor3 = canAfford and COLORS.good or COLORS.disabled
 end
 
-local renderedPetCount = -1
+local renderedCount = -1
 
-local function renderPets(s)
-	if #s.Pets == renderedPetCount then
+local function renderCollection(s)
+	if #s.Collection == renderedCount then
 		return
 	end
-	renderedPetCount = #s.Pets
+	renderedCount = #s.Collection
 	for _, child in petsScroll:GetChildren() do
 		if child:IsA("Frame") then
 			child:Destroy()
 		end
 	end
-	local sorted = table.clone(s.Pets)
-	table.sort(sorted, function(a, b)
-		local pa, pb = Config.PetsByName[a], Config.PetsByName[b]
-		return (pa and pa.bonus or 0) > (pb and pb.bonus or 0)
-	end)
-	for i, petName in sorted do
-		local def = Config.PetsByName[petName]
-		if def then
-			local rarity = Config.Rarities[def.rarity]
-			local equipped = i <= Config.MaxEquippedPets
-			local cell = make("Frame", {
-				BackgroundColor3 = COLORS.card,
-				LayoutOrder = i,
-				Parent = petsScroll,
-			}, {
-				corner(10),
-				make("UIStroke", { Color = rarity.color, Thickness = equipped and 3 or 1.5 }),
-			})
-			label({
+	for i, meme in Stats.SortedCollection(s.Collection) do
+		local rarity = Config.Rarities[meme.r] or Config.Rarities[1]
+		local equipped = i <= Config.MaxEquippedMemes
+		local cell = make("Frame", {
+			BackgroundColor3 = COLORS.card,
+			LayoutOrder = i,
+			Parent = petsScroll,
+		}, {
+			corner(10),
+			make("UIStroke", { Color = rarity.color, Thickness = equipped and 3 or 1.5 }),
+		})
+		local imageId = Config.MemeImages[meme.n]
+		local textTop = 6
+		if imageId then
+			make("ImageLabel", {
 				Position = UDim2.fromOffset(6, 6),
-				Size = UDim2.new(1, -12, 0, 40),
-				TextXAlignment = Enum.TextXAlignment.Center,
-				TextWrapped = true,
-				TextSize = 16,
-				TextColor3 = rarity.color,
-				Text = petName,
+				Size = UDim2.new(1, -12, 0, 56),
+				BackgroundTransparency = 1,
+				ScaleType = Enum.ScaleType.Fit,
+				Image = "rbxassetid://" .. imageId,
 				Parent = cell,
 			})
+			textTop = 62
+		end
+		label({
+			Position = UDim2.fromOffset(6, textTop),
+			Size = UDim2.new(1, -12, 0, imageId and 24 or 64),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			TextWrapped = true,
+			TextScaled = true,
+			TextColor3 = rarity.color,
+			Text = '"' .. meme.n .. '"',
+			Parent = cell,
+		}, { make("UITextSizeConstraint", { MaxTextSize = 18 }) })
+		label({
+			Position = UDim2.new(0, 6, 1, -50),
+			Size = UDim2.new(1, -12, 0, 20),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			TextSize = 15,
+			Text = rarity.name .. "  +" .. math.floor(Stats.MemeBonus(meme) * 100 + 0.5) .. "%",
+			Parent = cell,
+		})
+		if equipped then
 			label({
-				Position = UDim2.fromOffset(6, 46),
-				Size = UDim2.new(1, -12, 0, 20),
+				Position = UDim2.new(0, 6, 1, -26),
+				Size = UDim2.new(1, -12, 0, 18),
 				TextXAlignment = Enum.TextXAlignment.Center,
-				TextSize = 16,
-				Text = "+" .. math.floor(def.bonus * 100 + 0.5) .. "%",
+				TextSize = 13,
+				TextColor3 = COLORS.good,
+				Text = "EQUIPPED",
 				Parent = cell,
 			})
-			if equipped then
-				label({
-					Position = UDim2.fromOffset(6, 66),
-					Size = UDim2.new(1, -12, 0, 18),
-					TextXAlignment = Enum.TextXAlignment.Center,
-					TextSize = 13,
-					TextColor3 = COLORS.good,
-					Text = "EQUIPPED",
-					Parent = cell,
-				})
-			end
 		end
 	end
 end
 
 local function render(s)
-	coinsLabel.Text = "Coins: " .. Format.Number(s.Coins)
-	oreLabel.Text = "Ore: " .. Format.Number(s.Ore) .. " / " .. Format.Number(s.Capacity)
+	coinsLabel.Text = "Likes: " .. Format.Number(s.Coins)
+	oreLabel.Text = "Memes: " .. Format.Number(s.Ore) .. " / " .. Format.Number(s.Capacity)
 	local fill = math.clamp(s.Ore / math.max(1, s.Capacity), 0, 1)
 	TweenService:Create(barFill, TweenInfo.new(0.15), { Size = UDim2.fromScale(fill, 1) }):Play()
 	barFill.BackgroundColor3 = fill >= 1 and COLORS.bad or COLORS.ore
@@ -603,39 +608,39 @@ local function render(s)
 	if s.Rebirths > 0 or s.TotalOre > 2000 then
 		hint.Visible = false
 	elseif s.Ore >= s.Capacity then
-		hint.Text = "Backpack full! Step on the green SELL pad."
+		hint.Text = "Camera roll full! Step on the green POST pad."
 	elseif s.Coins >= 100 then
-		hint.Text = "Open Upgrades to get a better pickaxe and backpack!"
+		hint.Text = "Open Upgrades to get a better tool and more storage!"
 	end
 
 	-- Shop
 	local currentPick = Config.Pickaxes[s.PickaxeLevel]
 	local nextPick = Config.Pickaxes[s.PickaxeLevel + 1]
-	pickTitle.Text = "Pickaxe: " .. currentPick.name
+	pickTitle.Text = "Tool: " .. currentPick.name
 	if nextPick then
 		pickDetail.Text = "Next: " .. nextPick.name .. ", power " .. currentPick.power .. " -> " .. nextPick.power
-		setBuyButton(pickBuy, s.Coins >= nextPick.cost, Format.Number(nextPick.cost) .. " coins")
+		setBuyButton(pickBuy, s.Coins >= nextPick.cost, Format.Number(nextPick.cost) .. " likes")
 	else
-		pickDetail.Text = "Power " .. currentPick.power .. ". You have the best pickaxe!"
+		pickDetail.Text = "Power " .. currentPick.power .. ". You have the best tool!"
 		setBuyButton(pickBuy, false, "MAX")
 	end
 
 	local currentPack = Config.Backpacks[s.BackpackLevel]
 	local nextPack = Config.Backpacks[s.BackpackLevel + 1]
-	packTitle.Text = "Backpack: " .. currentPack.name
+	packTitle.Text = "Storage: " .. currentPack.name
 	if nextPack then
 		local nextCapacity = Stats.Capacity({ BackpackLevel = s.BackpackLevel + 1 }, s.Passes.MegaBackpack)
 		packDetail.Text = "Next: " .. nextPack.name .. ", holds " .. Format.Number(s.Capacity) .. " -> " .. Format.Number(nextCapacity)
-		setBuyButton(packBuy, s.Coins >= nextPack.cost, Format.Number(nextPack.cost) .. " coins")
+		setBuyButton(packBuy, s.Coins >= nextPack.cost, Format.Number(nextPack.cost) .. " likes")
 	else
-		packDetail.Text = "Holds " .. Format.Number(s.Capacity) .. ". You have the biggest backpack!"
+		packDetail.Text = "Holds " .. Format.Number(s.Capacity) .. ". You have the most storage!"
 		setBuyButton(packBuy, false, "MAX")
 	end
 
 	-- Rebirth
 	local cost = Config.RebirthCost(s.Rebirths)
 	rebirthText.Text = string.format(
-		"Rebirthing resets your coins, ore, pickaxe and backpack, but you keep your pets.\n\nRebirth multiplier: %s -> %s\n\nCost: %s coins",
+		"Rebirthing resets your likes, memes, tool and storage, but you keep your meme collection.\n\nRebirth multiplier: %s -> %s\n\nCost: %s likes",
 		Format.Multiplier(Config.RebirthMultiplier(s.Rebirths)),
 		Format.Multiplier(Config.RebirthMultiplier(s.Rebirths + 1)),
 		Format.Number(cost)
@@ -645,14 +650,15 @@ local function render(s)
 		rebirthButton.BackgroundColor3 = Color3.fromRGB(150, 80, 255)
 	end
 
-	-- Pets
+	-- Collection
 	petsInfo.Text = string.format(
-		"%d / %d pets. Your best %d are equipped automatically. Hatch more at the eggs!",
-		#s.Pets,
-		Config.MaxPets,
-		Config.MaxEquippedPets
+		"%d / %d memes. Best %d equipped. %s",
+		#s.Collection,
+		Config.MaxCollection,
+		Config.MaxEquippedMemes,
+		s.FeedLive and "Live from the internet!" or "Offline meme list."
 	)
-	renderPets(s)
+	renderCollection(s)
 
 	-- Store
 	for key, b in passButtons do

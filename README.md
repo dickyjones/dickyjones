@@ -1,67 +1,88 @@
-# Crater Rush ⛏️
+# Meme Mine ⛏️😂
 
-A Roblox mining simulator. Click to mine ore, sell it, buy better pickaxes and backpacks, rebirth for a permanent multiplier, and hatch pets from eggs.
+A Roblox mining simulator where you mine **memes**. Dig them up, post them for Likes, upgrade your gear, and collect rare memes. The rare memes come from a **live feed of today's most popular memes on the internet**.
 
 The whole game is code, including the map and UI, so it lives in git and builds with [Rojo](https://rojo.space).
 
 ## The loop
 
-1. **Mine**: click with the pickaxe. Each swing gives `pickaxe power × multiplier` ore.
-2. **Sell**: step on the green pad. Ore becomes coins.
-3. **Upgrade**: 8 pickaxes (more ore per swing) and 7 backpacks (more ore per trip).
-4. **Hatch**: 3 eggs, 12 pets. Your best 3 pets are equipped automatically and add to your multiplier. When someone hatches a Legendary, the whole server sees it.
-5. **Rebirth**: reset coins and upgrades in exchange for a permanent +0.5× multiplier. Pets are kept.
+1. **Mine**: click with your tool. Each swing gives `tool power × multiplier` memes.
+2. **Post**: step on the green POST pad. Memes become Likes, the currency.
+3. **Upgrade**: 8 tools (Plastic Spoon up to Galaxy Brain Drill) and 7 storage tiers (Flip Phone up to The Cloud).
+4. **Collect**: every swing has a small chance to dig up a collectible meme, and you can spend Likes on 3 crates. Your best 3 memes are equipped automatically and boost your multiplier. When someone finds a Legendary, the whole server sees it.
+5. **Rebirth**: reset Likes and upgrades in exchange for a permanent +0.5× multiplier. Your collection is kept.
 
-From a pacing simulation of a free player clicking 4×/sec: the first upgrade comes at about 1 minute and the first rebirth at about 37 minutes (sooner with pets).
+## Memes from the internet
+
+`src/server/MemeFeed.luau` fetches the top 100 memes from the [imgflip API](https://imgflip.com/api) every hour (free, no key needed). Rarity follows popularity:
+
+| Rank | Rarity |
+|---|---|
+| 1–10 | Legendary |
+| 11–30 | Dank |
+| 31–60 | Spicy |
+| 61–100 | Normie |
+
+So the rarest memes are the most iconic ones, and the lineup shifts as trends change.
+
+**Roblox rules this has to follow:**
+- **Text filter.** Roblox requires text from outside Roblox to go through its filter before players see it. Every live name is checked with `TextService`, and any name the filter changes is skipped.
+- **No web images.** Roblox games can't display images from the internet; only images uploaded to Roblox (which pass its moderation) can be shown. Collectibles show as name cards unless you upload a picture and add it to `Config.MemeImages`.
+  - Most meme templates are stills from movies, TV or photos that other people own. Uploading them risks copyright takedowns and moderation strikes on your account. The safe route is original art, like your own drawings or AI art of the *idea* of each meme.
+- **Fallback list.** If HTTP is off or the site is down, the game uses a built-in list of 20 memes, so it never breaks.
+
+**Turn on HTTP:** Game Settings → Security → *Allow HTTP Requests*.
 
 ## Making money (Robux)
 
 | Item | Type | Placeholder price |
 |---|---|---|
-| 2x Coins | Game pass | R$199 |
+| 2x Likes | Game pass | R$199 |
 | Auto Mine | Game pass | R$299 |
-| Mega Backpack (3× capacity) | Game pass | R$149 |
-| Lucky Hatch (2× Epic/Legendary odds) | Game pass | R$249 |
-| Bag / Chest / Vault of Coins | Dev product (repeatable) | R$49 / 149 / 399 |
+| Mega Storage (3× capacity) | Game pass | R$149 |
+| Lucky Crates (2× Dank/Legendary odds) | Game pass | R$249 |
+| Small Like Boost / Trending Boost / Gone Viral | Dev product (repeatable) | R$49 / 149 / 399 |
 
-Coin packs scale with the rebirth multiplier, so they stay worth buying late in the game. Purchases are handled server-side, with receipt de-duplication so nobody is charged without getting the item, or gets it twice.
+Like packs scale with the rebirth multiplier, so they stay worth buying late in the game. Purchases are handled server-side, with receipt de-duplication so nobody is charged without getting the item, or gets it twice.
+
+From a pacing simulation of a free player clicking 4×/sec: the first upgrade comes at about 1 minute and the first rebirth at about 37 minutes (sooner with collectibles).
 
 ## Setup
 
 1. Install [Rokit](https://github.com/rojo-rbx/rokit), then run `rokit install` in this folder (installs Rojo 7.4.4).
 2. Install the Rojo plugin in Roblox Studio (`rojo plugin install`).
 3. Run `rojo serve`, open a new Baseplate in Studio, and click **Connect** in the Rojo plugin. Delete the default Baseplate, because the game builds its own map.
-   - Or build a place file: `rojo build -o CraterRush.rbxlx` and open it.
-4. **Game Settings → Security**: turn on *Enable Studio Access to API Services* so saving works while testing.
+   - Or build a place file: `rojo build -o MemeMine.rbxlx` and open it.
+4. **Game Settings → Security**: turn on *Enable Studio Access to API Services* (saving) and *Allow HTTP Requests* (the live meme feed).
 5. Press Play.
 
-To test paid features in Studio, set `Config.StudioOwnsAllPasses = true`.
+To test paid features in Studio, set `Config.StudioOwnsAllPasses = true`. To see collectibles quickly, raise `Config.DiscoverChance`.
 
 ## Going live
 
-1. **Publish** from Studio (File → Publish to Roblox).
+1. **Publish** from Studio (File → Publish to Roblox), then turn on the two settings above for the published game too.
 2. **Create the passes and products** in the [Creator Dashboard](https://create.roblox.com/dashboard/creations) → your experience → Monetization. Paste each ID into `src/shared/Config.luau` (`id = 0` → the real ID). The in-game store shows real prices automatically.
-3. **Add an icon, thumbnails and a description.** These decide whether people click.
+3. **Add an icon, thumbnails and a description.** These decide whether people click. "Mine memes" is a strong hook, so make the thumbnail show it.
 4. Set the experience to **Public**, and fill in the maturity questionnaire.
 
 ## Honest notes on "getting rich"
 
 Most Roblox games make R$0. The ones that earn share a few habits, and that's where the effort should go after launch:
 
-- **Retention comes before monetization.** Watch Day-1 and Day-7 retention in the Analytics dashboard. If players leave in 2 minutes, a better store won't help.
+- **Retention comes before monetization.** Watch Day-1 and Day-7 retention in the Analytics dashboard.
 - **The thumbnail and icon decide your click-through rate.** Test several versions.
-- **Update every week or two**: new eggs, new pickaxes, a new zone, limited-time events. Updates bring players back and get you recommended.
-- **Get some initial traffic**: sponsored ads, or Robux-funded ads in the Ads Manager. The algorithm needs players before it promotes you.
+- **Update every week or two.** The live feed keeps collectibles fresh for free; add zones, tools and events on top.
+- **Get some initial traffic** with Ads Manager. The algorithm needs players before it promotes you.
 - **Premium Payouts**: you earn for time Premium members spend in your game, even with no purchases.
 - **Cashing out** goes through DevEx: you need at least 30,000 earned Robux and a verified, 13+ account in good standing. Check Roblox's current DevEx rate and terms.
 
 ## Ideas for next updates
 
-- A second zone behind a coin gate (new ore, higher value)
-- Pets that follow you around (models plus a follow script)
-- Global leaderboards (OrderedDataStore) for coins and rebirths
-- Daily login rewards and timed free gifts (big for retention)
-- Trading, and pet fusion (3 of a pet → a golden version)
+- "Meme of the Hour": a server-wide event that gives triple rewards for one live meme
+- A second zone (the Cursed Mines) behind a Likes gate
+- Global leaderboards (OrderedDataStore) for Likes and rebirths
+- Daily login rewards and timed free gifts
+- Trading, and fusing 3 copies of a meme into a Golden version
 - Swap `DataService` for [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) before trading goes in (session locking prevents duplication)
 
 ## Layout
@@ -69,6 +90,7 @@ Most Roblox games make R$0. The ones that earn share a few habits, and that's wh
 ```
 src/
   shared/    Config (all tuning + monetization IDs), Stats, Format
-  server/    Main (game loop), DataService (saving), Monetization, World (map + tool)
-  client/    UI (HUD, upgrades, rebirth, pets, store)
+  server/    Main (game loop), MemeFeed (live memes + text filter),
+             DataService (saving), Monetization, World (map + tool)
+  client/    UI (HUD, upgrades, rebirth, meme collection, store)
 ```

@@ -1,13 +1,32 @@
 -- All game tuning lives here. Balance the economy by editing these tables.
+--
+-- Naming: in code the mined resource is "Ore" and the currency is "Coins".
+-- Players see them as "Memes" (mined, stored in your camera roll) and
+-- "Likes" (earned by posting memes).
 local Config = {}
 
-Config.GameName = "Crater Rush"
+Config.GameName = "Meme Mine"
 
 -- Seconds between swings (the server enforces it, so autoclickers gain nothing).
 Config.SwingCooldown = 0.25
-Config.OreValue = 1 -- coins per ore when selling
-Config.MaxEquippedPets = 3
-Config.MaxPets = 60
+Config.OreValue = 1 -- likes per meme when posting
+Config.MaxEquippedMemes = 3
+Config.MaxCollection = 60
+
+-- Chance per swing to dig up a collectible meme for free.
+Config.DiscoverChance = 0.004
+
+-- Live meme names come from here (refreshed hourly). Needs
+-- Game Settings > Security > Allow HTTP Requests.
+Config.MemeFeedUrl = "https://api.imgflip.com/get_memes"
+Config.MemeFeedRefresh = 3600
+
+-- Optional pictures. Roblox can't show images from the internet, so upload
+-- the ones you want (Creator Dashboard > Development Items > Decals) and map
+-- meme name -> image asset id here. Memes without one show as a text card.
+Config.MemeImages = {
+	-- ["Drake Hotline Bling"] = 1234567890,
+}
 
 ----------------------------------------------------------------------
 -- MONETIZATION
@@ -16,17 +35,17 @@ Config.MaxPets = 60
 -- the item still shows in the store but cannot be bought.
 ----------------------------------------------------------------------
 Config.GamePasses = {
-	{ key = "DoubleCoins", id = 0, price = 199, name = "2x Coins", description = "Double coins every time you sell." },
-	{ key = "AutoMine", id = 0, price = 299, name = "Auto Mine", description = "Mines for you every second, hands free." },
-	{ key = "MegaBackpack", id = 0, price = 149, name = "Mega Backpack", description = "Triple backpack capacity, forever." },
-	{ key = "LuckyHatch", id = 0, price = 249, name = "Lucky Hatch", description = "2x chance of Epic and Legendary pets." },
+	{ key = "DoubleCoins", id = 0, price = 199, name = "2x Likes", description = "Double likes every time you post." },
+	{ key = "AutoMine", id = 0, price = 299, name = "Auto Mine", description = "Mines memes for you every second, hands free." },
+	{ key = "MegaBackpack", id = 0, price = 149, name = "Mega Storage", description = "Triple camera roll space, forever." },
+	{ key = "LuckyHatch", id = 0, price = 249, name = "Lucky Crates", description = "2x chance of Dank and Legendary memes." },
 }
 
--- Coin rewards scale with the rebirth multiplier, so packs stay worth buying late game.
+-- Rewards scale with the rebirth multiplier, so packs stay worth buying late game.
 Config.Products = {
-	{ key = "CoinsSmall", id = 0, price = 49, name = "Bag of Coins", description = "Instant coins.", coins = 5000 },
-	{ key = "CoinsMedium", id = 0, price = 149, name = "Chest of Coins", description = "Lots of instant coins.", coins = 25000 },
-	{ key = "CoinsLarge", id = 0, price = 399, name = "Vault of Coins", description = "A mountain of coins.", coins = 100000 },
+	{ key = "CoinsSmall", id = 0, price = 49, name = "Small Like Boost", description = "Instant likes.", coins = 5000 },
+	{ key = "CoinsMedium", id = 0, price = 149, name = "Trending Boost", description = "Lots of instant likes.", coins = 25000 },
+	{ key = "CoinsLarge", id = 0, price = 399, name = "Gone Viral", description = "A mountain of likes.", coins = 100000 },
 }
 
 -- For testing in Studio: pretend the player owns every game pass.
@@ -36,28 +55,29 @@ Config.StudioOwnsAllPasses = false
 -- UPGRADES
 ----------------------------------------------------------------------
 Config.Pickaxes = {
-	{ name = "Rusty Pick", power = 1, cost = 0, color = Color3.fromRGB(140, 100, 70) },
-	{ name = "Iron Pick", power = 3, cost = 100, color = Color3.fromRGB(170, 170, 180) },
+	{ name = "Plastic Spoon", power = 1, cost = 0, color = Color3.fromRGB(240, 240, 240) },
+	{ name = "Rusty Pick", power = 3, cost = 100, color = Color3.fromRGB(140, 100, 70) },
 	{ name = "Gold Pick", power = 8, cost = 1200, color = Color3.fromRGB(255, 200, 60) },
-	{ name = "Crystal Pick", power = 20, cost = 8000, color = Color3.fromRGB(120, 220, 255) },
-	{ name = "Magma Pick", power = 50, cost = 45000, color = Color3.fromRGB(255, 90, 30) },
-	{ name = "Meteor Pick", power = 130, cost = 250000, color = Color3.fromRGB(160, 80, 255) },
-	{ name = "Void Pick", power = 350, cost = 1500000, color = Color3.fromRGB(30, 20, 50) },
-	{ name = "Starforged Pick", power = 1000, cost = 10000000, color = Color3.fromRGB(255, 255, 200) },
+	{ name = "Diamond Pick", power = 20, cost = 8000, color = Color3.fromRGB(120, 220, 255) },
+	{ name = "Keyboard Smasher", power = 50, cost = 45000, color = Color3.fromRGB(60, 60, 70) },
+	{ name = "Laser Drill", power = 130, cost = 250000, color = Color3.fromRGB(255, 50, 80) },
+	{ name = "Quantum Drill", power = 350, cost = 1500000, color = Color3.fromRGB(160, 80, 255) },
+	{ name = "Galaxy Brain Drill", power = 1000, cost = 10000000, color = Color3.fromRGB(255, 120, 255) },
 }
 
+-- Where mined memes are stored until you post them.
 Config.Backpacks = {
-	{ name = "Pouch", capacity = 40, cost = 0 },
-	{ name = "Sack", capacity = 100, cost = 200 },
-	{ name = "Crate", capacity = 400, cost = 2000 },
-	{ name = "Mine Cart", capacity = 1500, cost = 15000 },
-	{ name = "Ore Silo", capacity = 6000, cost = 90000 },
-	{ name = "Black Hole Bag", capacity = 25000, cost = 600000 },
-	{ name = "Pocket Dimension", capacity = 120000, cost = 4000000 },
+	{ name = "Flip Phone", capacity = 40, cost = 0 },
+	{ name = "Cracked Phone", capacity = 100, cost = 200 },
+	{ name = "Smartphone", capacity = 400, cost = 2000 },
+	{ name = "Laptop", capacity = 1500, cost = 15000 },
+	{ name = "External Hard Drive", capacity = 6000, cost = 90000 },
+	{ name = "Server Rack", capacity = 25000, cost = 600000 },
+	{ name = "The Cloud", capacity = 120000, cost = 4000000 },
 }
 
 ----------------------------------------------------------------------
--- REBIRTH: resets coins, ore, pickaxe and backpack; keeps pets.
+-- REBIRTH: resets likes, memes, tool and storage; keeps your collection.
 ----------------------------------------------------------------------
 function Config.RebirthCost(rebirths: number): number
 	return math.floor(30000 * 2.5 ^ rebirths)
@@ -68,65 +88,39 @@ function Config.RebirthMultiplier(rebirths: number): number
 end
 
 ----------------------------------------------------------------------
--- EGGS & PETS. A pet's bonus adds to the multiplier (bonus 0.5 = +50%).
--- Pets are listed common -> legendary; weights are relative odds.
+-- COLLECTIBLE MEMES
+-- Live memes are ranked by popularity: the top 10 are Legendary, 11-30
+-- Dank, 31-60 Spicy, the rest Normie. A meme's bonus is its rarity bonus
+-- times the power of the crate (or dig site) it came from.
 ----------------------------------------------------------------------
 Config.Rarities = {
-	{ name = "Common", color = Color3.fromRGB(200, 200, 200) },
-	{ name = "Rare", color = Color3.fromRGB(80, 160, 255) },
-	{ name = "Epic", color = Color3.fromRGB(190, 90, 255) },
-	{ name = "Legendary", color = Color3.fromRGB(255, 200, 40) },
+	{ name = "Normie", color = Color3.fromRGB(200, 200, 200), bonus = 0.2, topRank = 100 },
+	{ name = "Spicy", color = Color3.fromRGB(80, 160, 255), bonus = 0.5, topRank = 60 },
+	{ name = "Dank", color = Color3.fromRGB(190, 90, 255), bonus = 1, topRank = 30 },
+	{ name = "Legendary", color = Color3.fromRGB(255, 200, 40), bonus = 3, topRank = 10 },
 }
 
-Config.Eggs = {
-	{
-		id = "Basic",
-		name = "Pebble Egg",
-		cost = 500,
-		color = Color3.fromRGB(190, 170, 140),
-		pets = {
-			{ name = "Pebble Pup", bonus = 0.2, weight = 60 },
-			{ name = "Dusty Bat", bonus = 0.4, weight = 28 },
-			{ name = "Quartz Fox", bonus = 0.8, weight = 10 },
-			{ name = "Golden Mole", bonus = 2, weight = 2 },
-		},
-	},
-	{
-		id = "Lava",
-		name = "Lava Egg",
-		cost = 15000,
-		color = Color3.fromRGB(255, 90, 30),
-		pets = {
-			{ name = "Ember Newt", bonus = 1, weight = 55 },
-			{ name = "Cinder Hound", bonus = 2, weight = 30 },
-			{ name = "Magma Wyrm", bonus = 4, weight = 12 },
-			{ name = "Phoenix Chick", bonus = 10, weight = 3 },
-		},
-	},
-	{
-		id = "Star",
-		name = "Star Egg",
-		cost = 400000,
-		color = Color3.fromRGB(140, 110, 255),
-		pets = {
-			{ name = "Comet Cat", bonus = 6, weight = 55 },
-			{ name = "Nebula Ray", bonus = 12, weight = 30 },
-			{ name = "Pulsar Owl", bonus = 25, weight = 12 },
-			{ name = "Galaxy Dragon", bonus = 75, weight = 3 },
-		},
-	},
+-- weights are relative odds for Normie, Spicy, Dank, Legendary.
+Config.Crates = {
+	{ id = "Basic", name = "Meme Crate", cost = 500, power = 1, color = Color3.fromRGB(190, 170, 140), weights = { 60, 28, 10, 2 } },
+	{ id = "Viral", name = "Viral Crate", cost = 15000, power = 5, color = Color3.fromRGB(255, 90, 60), weights = { 50, 32, 14, 4 } },
+	{ id = "Cursed", name = "Cursed Crate", cost = 400000, power = 30, color = Color3.fromRGB(140, 110, 255), weights = { 40, 35, 19, 6 } },
 }
+
+-- Memes dug up while mining use this crate's odds, based on tool level.
+function Config.DigCrateFor(pickaxeLevel: number)
+	if pickaxeLevel >= 7 then
+		return Config.Crates[3]
+	elseif pickaxeLevel >= 4 then
+		return Config.Crates[2]
+	end
+	return Config.Crates[1]
+end
 
 -- Lookup tables built from the lists above.
-Config.EggsById = {}
-Config.PetsByName = {}
-for _, egg in Config.Eggs do
-	Config.EggsById[egg.id] = egg
-	for index, pet in egg.pets do
-		pet.rarity = index
-		pet.egg = egg.id
-		Config.PetsByName[pet.name] = pet
-	end
+Config.CratesById = {}
+for _, crate in Config.Crates do
+	Config.CratesById[crate.id] = crate
 end
 
 Config.GamePassesByKey = {}

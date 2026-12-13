@@ -1,6 +1,6 @@
 -- Builds the map from code, so the place needs no hand-made assets to run.
 -- Once you're building in Studio, feel free to replace this with a real map;
--- just keep a part named "SellPad" and the egg stands in Workspace.Map.
+-- just keep a part named "SellPad" and the crate stands in Workspace.Map.
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -62,7 +62,7 @@ local function setupLighting()
 	atmosphere.Parent = Lighting
 end
 
--- Returns { sellPad: Part, eggPrompts: { [eggId]: ProximityPrompt } }
+-- Returns { sellPad: Part, cratePrompts: { [crateId]: ProximityPrompt } }
 function World.Build()
 	setupLighting()
 
@@ -88,9 +88,9 @@ function World.Build()
 	spawn.Duration = 0
 	spawn.Neutral = true
 	spawn.Parent = map
-	billboard(spawn, Config.GameName, "Click to mine!", Color3.fromRGB(255, 170, 60), 12)
+	billboard(spawn, Config.GameName, "Click to mine memes!", Color3.fromRGB(255, 220, 60), 12)
 
-	-- Crater rim and glowing ore for scenery.
+	-- Crater rim and glowing meme crystals for scenery.
 	local rng = Random.new(42)
 	for i = 1, 40 do
 		local angle = (i / 40) * math.pi * 2 + rng:NextNumber(-0.05, 0.05)
@@ -142,14 +142,14 @@ function World.Build()
 		Color = Color3.fromRGB(80, 230, 120),
 		Parent = map,
 	})
-	billboard(sellPad, "SELL ORE", "Step on me!", Color3.fromRGB(120, 255, 150), 6)
+	billboard(sellPad, "POST MEMES", "Step here to get likes!", Color3.fromRGB(120, 255, 150), 6)
 
-	-- Egg stands
-	local eggPrompts = {}
-	for index, egg in Config.Eggs do
+	-- Crate stands
+	local cratePrompts = {}
+	for index, crate in Config.Crates do
 		local z = (index - 2) * 26
 		local pedestal = part({
-			Name = egg.id .. "EggStand",
+			Name = crate.id .. "CrateStand",
 			Shape = Enum.PartType.Cylinder,
 			Size = Vector3.new(3, 12, 12),
 			CFrame = CFrame.new(-36, 1.5, z) * CFrame.Angles(0, 0, math.rad(90)),
@@ -157,34 +157,47 @@ function World.Build()
 			Color = Color3.fromRGB(70, 60, 80),
 			Parent = map,
 		})
-		local eggPart = part({
-			Name = egg.id .. "Egg",
-			Shape = Enum.PartType.Ball,
+		local box = part({
+			Name = crate.id .. "Crate",
 			Size = Vector3.new(6, 6, 6),
-			Position = Vector3.new(-36, 6, z),
-			Material = Enum.Material.SmoothPlastic,
-			Color = egg.color,
+			CFrame = CFrame.new(-36, 6.5, z) * CFrame.Angles(0, math.rad(25), 0),
+			Material = Enum.Material.WoodPlanks,
+			Color = crate.color,
 			Parent = map,
 		})
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = Enum.MeshType.Sphere
-		mesh.Scale = Vector3.new(1, 1.3, 1)
-		mesh.Parent = eggPart
-		billboard(eggPart, egg.name, Format.Number(egg.cost) .. " coins", egg.color, 6)
+		-- "?" on every side so it reads as a mystery box.
+		for _, face in Enum.NormalId:GetEnumItems() do
+			if face ~= Enum.NormalId.Bottom then
+				local surface = Instance.new("SurfaceGui")
+				surface.Face = face
+				surface.CanvasSize = Vector2.new(100, 100)
+				surface.Parent = box
+				local mark = Instance.new("TextLabel")
+				mark.BackgroundTransparency = 1
+				mark.Size = UDim2.fromScale(1, 1)
+				mark.Font = Enum.Font.FredokaOne
+				mark.TextScaled = true
+				mark.Text = "?"
+				mark.TextColor3 = Color3.new(1, 1, 1)
+				mark.TextStrokeTransparency = 0
+				mark.Parent = surface
+			end
+		end
+		billboard(box, crate.name, Format.Number(crate.cost) .. " likes", crate.color, 6)
 
 		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = "Hatch"
-		prompt.ObjectText = egg.name .. " (" .. Format.Number(egg.cost) .. ")"
+		prompt.ActionText = "Open"
+		prompt.ObjectText = crate.name .. " (" .. Format.Number(crate.cost) .. " likes)"
 		prompt.HoldDuration = 0.25
 		prompt.MaxActivationDistance = 14
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = pedestal
-		eggPrompts[egg.id] = prompt
+		cratePrompts[crate.id] = prompt
 	end
 
 	return {
 		sellPad = sellPad,
-		eggPrompts = eggPrompts,
+		cratePrompts = cratePrompts,
 	}
 end
 

@@ -3,33 +3,37 @@ local Config = require(script.Parent.Config)
 
 local Stats = {}
 
--- Pet bonuses, highest first.
-function Stats.SortedPetBonuses(pets: { string }): { number }
-	local bonuses = {}
-	for _, petName in pets do
-		local def = Config.PetsByName[petName]
-		if def then
-			table.insert(bonuses, def.bonus)
-		end
+-- A collected meme is saved as { n = name, r = rarity index, c = crate id }.
+function Stats.MemeBonus(meme): number
+	local rarity = Config.Rarities[meme.r]
+	local crate = Config.CratesById[meme.c] or Config.Crates[1]
+	if not rarity then
+		return 0
 	end
-	table.sort(bonuses, function(a, b)
-		return a > b
-	end)
-	return bonuses
+	return rarity.bonus * crate.power
 end
 
--- The best pets are equipped automatically.
-function Stats.PetBonus(pets: { string }): number
-	local bonuses = Stats.SortedPetBonuses(pets)
+-- The collection, best first.
+function Stats.SortedCollection(collection)
+	local sorted = table.clone(collection)
+	table.sort(sorted, function(a, b)
+		return Stats.MemeBonus(a) > Stats.MemeBonus(b)
+	end)
+	return sorted
+end
+
+-- The best memes are equipped automatically.
+function Stats.CollectionBonus(collection): number
+	local sorted = Stats.SortedCollection(collection)
 	local total = 0
-	for i = 1, math.min(Config.MaxEquippedPets, #bonuses) do
-		total += bonuses[i]
+	for i = 1, math.min(Config.MaxEquippedMemes, #sorted) do
+		total += Stats.MemeBonus(sorted[i])
 	end
 	return total
 end
 
 function Stats.Multiplier(data): number
-	return (1 + Stats.PetBonus(data.Pets)) * Config.RebirthMultiplier(data.Rebirths)
+	return (1 + Stats.CollectionBonus(data.Collection)) * Config.RebirthMultiplier(data.Rebirths)
 end
 
 function Stats.OrePerSwing(data): number
