@@ -6,16 +6,26 @@ The whole game is code, including the world and UI, so it lives in git and build
 
 ## How it plays
 
-- **Collect:** loose balloons float over the big hub island (sometimes a golden one worth 10). Walk into them to grab them, up to your carry limit.
-- **Tie:** go home and tie them to the glowing post on your island. More balloons make your island float higher (the leaderboard shows balloons).
-  - **Ways home:** the **Fly Home** button, or a hub launcher (each points to one player's island).
-- **Earn:** every tied balloon earns coins every second, and your pump makes new balloons automatically. It keeps going at half speed for up to an hour while you're offline.
-- **Upgrade:** better pumps (Hand Pump up to Sky Factory) and bigger carry limits (Two Hands up to Blimp).
-- **Heist:** fly to someone's island, hold E at their post for 3 seconds, and grab 15% of their balloons. The owner gets an alert. Thieves can't use Fly Home: they have to take the island's "To Hub" pad and then their own launcher, while a bright **THIEF!** tag shows through walls.
-- **Defend:** everyone has a pillow. Bonk a thief and they get dizzy for a moment and drop the balloons, which float back to their owner. You get coins for stopping them.
+- **Pump:** tap the big **PUMP!** button to blow up balloons, like a cookie clicker. Buy **Strong Arms** to double what each tap makes.
+- **Auto pumps:** buy as many as you like, from a Hand Pump (0.2 balloons/sec) up to a Moon Pump (44,000/sec). Each one costs 15% more than the last. A new pump type shows up once you own the one before it. They keep going at half speed for up to an hour while you're offline.
+- **Earn:** every balloon on your island earns coins every second, and more balloons make your island float higher. The leaderboard shows balloons.
+- **Explore:** the sky is much bigger now. There are **12 random wild islands** (they're different every server), at 3 difficulty tiers (★ to ★★★). Farther islands have balloons worth more and rarer monsters. Get there with the **Travel** menu, or come back with each island's "To Hub" pad.
+- **Collect:** walk into loose balloons on the hub or any wild island to grab them (sometimes a golden one worth 10×), then go home and tie them to the glowing post. The carry limit goes from Two Hands up to Pocket Sky.
+- **Tame monsters:** 9 cute monsters (Puffling to Rainbow Yeti, Common to Mythic) wander the wild islands. Hold E or tap one, and pay coins, to tame it. Each one boosts **everything** you make (taps and pumps): +10% for Common, up to +400% for Mythic. They live on your island, and the Pen upgrade sets how many you can keep.
+- **Heist:**
+  - **Balloons:** hold E at someone's post to grab a share of their balloons.
+  - **Monsters:** hold E on one of their monsters to carry it off. This takes longer.
+  - **The owner is alerted.**
+  - **Thieves can't use Fly Home or Travel.** They have to take the island's "To Hub" pad and then their own launcher, while a bright **THIEF!** tag shows through walls.
+- **Defend:**
+  - **Defense upgrades:**
+    - **Lock:** thieves must hold longer.
+    - **Vault:** they get a smaller share, from 15% down to 5%.
+    - **Bubble Shield:** longer protection after a heist.
+  - **Pillow:** bonk a thief and they get dizzy and drop everything, which goes back to its owner. You get coins for stopping them.
 - **Kid-friendly safety:**
   - Islands under 25 balloons can't be robbed.
-  - An island can't be robbed again for 45 seconds after a heist.
+  - Shields last 45 seconds or more after a heist.
   - Players who leave can't be robbed, because their island leaves with them.
   - Falling off just sends you home.
 
@@ -44,7 +54,7 @@ The whole game is code, including the world and UI, so it lives in git and build
 | Mystery Crate | Dev product (repeatable) | R$49 |
 | Shop Reroll | Dev product (repeatable) | R$19 |
 
-Coin packs scale with your pump level. No pass protects you from being robbed, so paying saves time but can't win the game. Purchases are handled server-side and only confirmed once saved.
+Coin packs scale with your income. No pass protects you from being robbed, so paying saves time but can't win the game. Purchases are handled server-side and only confirmed once saved.
 
 ## Setup
 
@@ -72,7 +82,8 @@ To test paid features in Studio, set `Config.StudioOwnsAllPasses = true`.
 ## Ideas for next updates
 
 - Island decorations bought with coins (fences, flags, a cannon that "shoots" confetti)
-- Guard dogs or trap balloons for defense
+- Monster evolutions (feed 3 of the same monster to get a shiny one)
+- Custom Blender meshes for the monsters (they're built from parts right now, in `MonsterArt.luau`)
 - Weekly events (double golden balloons, a giant balloon boss on the hub)
 - A global leaderboard for the highest island ever (OrderedDataStore)
 - Daily login rewards
@@ -81,10 +92,12 @@ To test paid features in Studio, set `Config.StudioOwnsAllPasses = true`.
 
 ```
 src/
-  shared/    Config (all tuning, skins, crate odds, monetization IDs), Format
-  server/    Main (game loop), Islands (world + island heights), Flight (balloon rides),
+  shared/    Config (all tuning: pumps, monsters, defense, skins, crate odds, monetization IDs),
+             MonsterArt (cute monsters built from parts), Format
+  server/    Main (game loop, clicks, heists, actions), Islands (hub, player islands, wild islands),
+             Monsters (wild spawns, taming, island monsters), Flight (balloon rides),
              Field (loose balloons), Crates (crates + Daily Shop + PolicyService),
              DataService (ProfileStore saving), Monetization, Packages/ProfileStore
-  client/    UI (HUD, upgrades, crates, skins, shop, store, reveal popup),
-             Effects (sounds, shake, prompts, guide beam, floating numbers)
+  client/    UI (HUD, PUMP! button, pumps, defense, monsters, travel, crates, skins, shop, store),
+             Monsters (draws and animates monsters), Effects (sounds, shake, bobbing, prompts, guide beam)
 ```

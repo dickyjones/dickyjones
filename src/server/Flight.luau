@@ -53,6 +53,7 @@ function Flight.Fly(player: Player, getTarget: () -> CFrame, onArrive: (() -> ()
 
 	local start = root.Position
 	local started = os.clock()
+	local duration = Config.FlightTime((getTarget().Position - start).Magnitude)
 	local connection
 	local function finish(arrived: boolean)
 		connection:Disconnect()
@@ -73,7 +74,7 @@ function Flight.Fly(player: Player, getTarget: () -> CFrame, onArrive: (() -> ()
 			finish(false)
 			return
 		end
-		local t = math.clamp((os.clock() - started) / Config.FlightSeconds, 0, 1)
+		local t = math.clamp((os.clock() - started) / duration, 0, 1)
 		local target = getTarget().Position
 		local distance = (target - start).Magnitude
 		local peak = (start + target) / 2 + Vector3.new(0, 30 + distance * 0.15, 0)

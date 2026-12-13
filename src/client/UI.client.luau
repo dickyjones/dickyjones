@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MarketplaceService = game:GetService("MarketplaceService")
 local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -14,6 +15,7 @@ local StateEvent = Remotes:WaitForChild("State")
 local NotifyEvent = Remotes:WaitForChild("Notify")
 local RevealEvent = Remotes:WaitForChild("Reveal")
 local RequestFunction = Remotes:WaitForChild("Request")
+local ClickEvent = Remotes:WaitForChild("Click")
 
 local COLORS = {
 	panel = Color3.fromRGB(40, 60, 110),
@@ -192,32 +194,93 @@ local function say(result)
 end
 
 ----------------------------------------------------------------------
--- Stats (top left)
+-- Stats (top left). Numbers tick up smoothly between server updates.
 ----------------------------------------------------------------------
 local statsFrame = scaleRoot(make("Frame", {
 	Position = UDim2.fromOffset(12, 12),
-	Size = UDim2.fromOffset(290, 140),
+	Size = UDim2.fromOffset(310, 168),
 	BackgroundColor3 = COLORS.panel,
 	BackgroundTransparency = 0.1,
 	Parent = gui,
 }, { corner(14), stroke(3) }))
 
-local coinsLabel = label({ Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -28, 0, 32), TextSize = 28, TextColor3 = COLORS.gold, Text = "Coins: 0", Parent = statsFrame })
-local balloonsLabel = label({ Position = UDim2.fromOffset(14, 42), Size = UDim2.new(1, -28, 0, 24), TextColor3 = COLORS.balloon, Text = "Island: 0 balloons", Parent = statsFrame })
-local carryLabel = label({ Position = UDim2.fromOffset(14, 70), Size = UDim2.new(1, -28, 0, 22), TextSize = 18, Text = "Carrying 0 / 10", Parent = statsFrame })
-local barBack = make("Frame", { Position = UDim2.fromOffset(14, 96), Size = UDim2.new(1, -28, 0, 14), BackgroundColor3 = COLORS.stroke, Parent = statsFrame }, { corner(7) })
-local barFill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = COLORS.balloon, Parent = barBack }, { corner(7) })
-local pumpLabel = label({ Position = UDim2.fromOffset(14, 114), Size = UDim2.new(1, -28, 0, 20), TextSize = 16, TextColor3 = COLORS.muted, Text = "", Parent = statsFrame })
+local coinsLabel = label({ Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -28, 0, 30), TextSize = 28, TextColor3 = COLORS.gold, Text = "Coins: 0", Parent = statsFrame })
+local coinsRate = label({ Position = UDim2.fromOffset(14, 34), Size = UDim2.new(1, -28, 0, 18), TextSize = 15, TextColor3 = COLORS.muted, Text = "", Parent = statsFrame })
+local balloonsLabel = label({ Position = UDim2.fromOffset(14, 54), Size = UDim2.new(1, -28, 0, 26), TextSize = 24, TextColor3 = COLORS.balloon, Text = "Balloons: 0", Parent = statsFrame })
+local balloonsRate = label({ Position = UDim2.fromOffset(14, 80), Size = UDim2.new(1, -28, 0, 18), TextSize = 15, TextColor3 = COLORS.muted, Text = "", Parent = statsFrame })
+local carryLabel = label({ Position = UDim2.fromOffset(14, 102), Size = UDim2.new(1, -28, 0, 20), TextSize = 17, Text = "Carrying 0 / 10", Parent = statsFrame })
+local barBack = make("Frame", { Position = UDim2.fromOffset(14, 124), Size = UDim2.new(1, -28, 0, 12), BackgroundColor3 = COLORS.stroke, Parent = statsFrame }, { corner(6) })
+local barFill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = COLORS.balloon, Parent = barBack }, { corner(6) })
+local multLabel = label({ Position = UDim2.fromOffset(14, 140), Size = UDim2.new(1, -28, 0, 20), TextSize = 16, TextColor3 = COLORS.good, Text = "", Parent = statsFrame })
 
 local hint = scaleRoot(label({
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 12),
-	Size = UDim2.fromOffset(680, 30),
+	Size = UDim2.fromOffset(700, 30),
 	TextXAlignment = Enum.TextXAlignment.Center,
 	TextSize = 22,
-	Text = "Grab balloons on the big island, then fly home and tie them to your post!",
+	TextWrapped = true,
+	Text = "Tap PUMP! to blow up balloons. Buy pumps to make them for you!",
 	Parent = gui,
 }))
+
+-- Shown values, nudged forward every frame by the rates.
+local shown = { coins = 0, balloons = 0 }
+local function refreshCounters()
+	coinsLabel.Text = "Coins: " .. Format.Number(math.floor(shown.coins))
+	balloonsLabel.Text = "Balloons: " .. Format.Number(math.floor(shown.balloons))
+end
+
+----------------------------------------------------------------------
+-- The big PUMP! button (bottom right). Click it, or tap it on a phone.
+----------------------------------------------------------------------
+local pumpHolder = scaleRoot(make("Frame", {
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.new(1, -24, 1, -24),
+	Size = UDim2.fromOffset(170, 170),
+	BackgroundTransparency = 1,
+	Parent = gui,
+}))
+local pumpButton = make("TextButton", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = COLORS.balloon,
+	Font = FONT,
+	Text = "PUMP!",
+	TextSize = 40,
+	TextColor3 = COLORS.text,
+	AutoButtonColor = true,
+	Parent = pumpHolder,
+}, { make("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(5) })
+make("UIStroke", { Color = COLORS.stroke, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, Parent = pumpButton })
+local pumpPower = label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.68, 0), Size = UDim2.new(1, 0, 0, 22), TextXAlignment = Enum.TextXAlignment.Center, TextSize = 18, Text = "+1", Parent = pumpButton })
+local pumpScale = make("UIScale", { Parent = pumpButton })
+local rng = Random.new()
+
+pumpButton.Activated:Connect(function()
+	ClickEvent:FireServer()
+	local power = state and state.ClickPower or 1
+	shown.balloons += power -- the server agrees on the next update
+	refreshCounters()
+	pumpScale.Scale = 0.9
+	TweenService:Create(pumpScale, TweenInfo.new(0.15, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	local plus = label({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(rng:NextNumber(0.25, 0.75), 0.3),
+		Size = UDim2.fromOffset(160, 34),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextSize = 30,
+		TextColor3 = COLORS.balloon,
+		Text = "+" .. Format.Number(power),
+		ZIndex = 5,
+		Parent = pumpHolder,
+	})
+	local info = TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(plus, info, { Position = plus.Position - UDim2.fromOffset(0, 90), TextTransparency = 1 }):Play()
+	TweenService:Create(plus:FindFirstChildOfClass("UIStroke"), info, { Transparency = 1 }):Play()
+	task.delay(0.85, function()
+		plus:Destroy()
+	end)
+end)
 
 ----------------------------------------------------------------------
 -- Panels
@@ -278,24 +341,160 @@ local function setBuy(b: TextButton, enabled: boolean, text: string, color: Colo
 	b.BackgroundColor3 = enabled and (color or COLORS.good) or COLORS.disabled
 end
 
--- Upgrades --------------------------------------------------------------
-local upgradesContent = createPanel("Upgrades", "Upgrades")
-make("UIListLayout", { Padding = UDim.new(0, 12), Parent = upgradesContent })
-
-local function upgradeCard(order: number, onBuy)
-	local card = make("Frame", { Size = UDim2.new(1, 0, 0, 150), BackgroundColor3 = COLORS.card, LayoutOrder = order, Parent = upgradesContent }, { corner(12) })
-	local title = label({ Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -28, 0, 30), TextSize = 24, Parent = card })
-	local detail = label({ Position = UDim2.fromOffset(14, 40), Size = UDim2.new(1, -28, 0, 50), TextSize = 18, TextColor3 = COLORS.muted, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Parent = card })
-	local buy = button({ AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -12), Size = UDim2.fromOffset(180, 44), Text = "Buy", Parent = card }, onBuy)
-	return title, detail, buy
+local function rowCard(parent: Instance, order: number, height: number?, onBuy)
+	local card = make("Frame", { Size = UDim2.new(1, -10, 0, height or 84), BackgroundColor3 = COLORS.card, LayoutOrder = order, Parent = parent }, { corner(12) })
+	local title = label({ Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -190, 0, 28), TextSize = 22, Parent = card })
+	local detail = label({ Position = UDim2.fromOffset(12, 36), Size = UDim2.new(1, -190, 1, -42), TextSize = 16, TextColor3 = COLORS.muted, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Parent = card })
+	local buy = button({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(165, 46), TextSize = 20, Text = "Buy", Parent = card }, onBuy)
+	return title, detail, buy, card
 end
 
-local pumpTitle, pumpDetail, pumpBuy = upgradeCard(1, function()
-	say(request("BuyPump"))
+local function listScroller(content: Instance)
+	return scroller(content, make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }))
+end
+
+-- Pumps -----------------------------------------------------------------
+local pumpsScroll = listScroller(createPanel("Pumps", "Pumps"))
+local clickTitle, clickDetail, clickBuy = rowCard(pumpsScroll, 1, nil, function()
+	say(request("BuyClick"))
 end)
-local handsTitle, handsDetail, handsBuy = upgradeCard(2, function()
+local handsTitle, handsDetail, handsBuy = rowCard(pumpsScroll, 2, nil, function()
 	say(request("BuyHands"))
 end)
+local producerRows = {}
+for i, producer in Config.Producers do
+	local title, detail, buy, card = rowCard(pumpsScroll, 10 + i, 70, function()
+		say(request("BuyProducer", producer.id))
+	end)
+	producerRows[producer.id] = { title = title, detail = detail, buy = buy, card = card, index = i }
+end
+
+-- Defense ---------------------------------------------------------------
+local defenseScroll = listScroller(createPanel("Defense", "Defense"))
+label({ Size = UDim2.new(1, -10, 0, 40), TextSize = 16, TextWrapped = true, TextColor3 = COLORS.muted, LayoutOrder = 0, Text = "Keep thieves away from your balloons and monsters!", Parent = defenseScroll })
+local defenseRows = {}
+for i, defense in Config.Defense do
+	local title, detail, buy = rowCard(defenseScroll, i, nil, function()
+		say(request("BuyDefense", defense.key))
+	end)
+	defenseRows[defense.key] = { title = title, detail = detail, buy = buy }
+end
+local penTitle, penDetail, penBuy = rowCard(defenseScroll, 10, nil, function()
+	say(request("BuyPen"))
+end)
+
+local function defenseText(defense, level: number): string
+	local value = defense.value(level)
+	return string.format(defense.format, defense.percent and math.round(value * 100) or value)
+end
+
+-- Monsters --------------------------------------------------------------
+local monstersContent = createPanel("Monsters", "My Monsters")
+local monstersHeader = label({ Size = UDim2.new(1, 0, 0, 44), TextSize = 17, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Parent = monstersContent })
+local monstersHolder = make("Frame", { Position = UDim2.fromOffset(0, 48), Size = UDim2.new(1, 0, 1, -48), BackgroundTransparency = 1, Parent = monstersContent })
+local monstersScroll = listScroller(monstersHolder)
+local monstersKey = ""
+local confirmRelease: number? = nil
+
+local function rebuildMonsters(s)
+	local parts = {}
+	for _, monster in s.Monsters do
+		table.insert(parts, monster.id .. monster.s)
+	end
+	local key = table.concat(parts, ",") .. "|" .. tostring(confirmRelease)
+	if key == monstersKey then
+		return
+	end
+	monstersKey = key
+	for _, child in monstersScroll:GetChildren() do
+		if child:IsA("Frame") or child:IsA("TextLabel") then
+			child:Destroy()
+		end
+	end
+	if #s.Monsters == 0 then
+		label({ Size = UDim2.new(1, -10, 0, 80), TextSize = 18, TextWrapped = true, TextColor3 = COLORS.muted, Text = "No monsters yet! Travel to a wild island and hold E (or tap) on a cute monster to tame it.", Parent = monstersScroll })
+		return
+	end
+	local sorted = table.clone(s.Monsters)
+	table.sort(sorted, function(a, b)
+		local sa, sb = Config.MonstersById[a.s], Config.MonstersById[b.s]
+		return (sa and sa.bonus or 0) > (sb and sb.bonus or 0)
+	end)
+	for order, monster in sorted do
+		local species = Config.MonstersById[monster.s]
+		if species then
+			local rarity = Config.Rarities[species.rarity]
+			local id = monster.id
+			local title, detail, buy = rowCard(monstersScroll, order, 64, function()
+				if confirmRelease == id then
+					confirmRelease = nil
+					say(request("ReleaseMonster", id))
+				else
+					confirmRelease = id
+					if state then
+						rebuildMonsters(state)
+					end
+				end
+			end)
+			title.Text = species.name
+			title.TextColor3 = rarity.color
+			detail.Text = rarity.name .. "  +" .. math.round(species.bonus * 100) .. "% to everything"
+			setBuy(buy, true, confirmRelease == id and "Sure? Tap again" or "Release", confirmRelease == id and COLORS.bad or COLORS.disabled)
+		end
+	end
+end
+
+-- Travel ----------------------------------------------------------------
+local travelScroll = listScroller(createPanel("Travel", "Travel"))
+local travelKey = ""
+local function travel(kind: string, index: number)
+	local result = request("Travel", { kind = kind, index = index })
+	say(result)
+	if result and result.ok then
+		togglePanel("Travel")
+	end
+end
+
+local function rebuildTravel(s)
+	local parts = {}
+	for _, wild in s.Wilds do
+		table.insert(parts, wild.name)
+	end
+	for _, plot in s.Plots do
+		table.insert(parts, plot.index .. plot.name)
+	end
+	local key = table.concat(parts, ",")
+	if key == travelKey then
+		return
+	end
+	travelKey = key
+	for _, child in travelScroll:GetChildren() do
+		if child:IsA("Frame") then
+			child:Destroy()
+		end
+	end
+	local order = 1
+	local function add(title: string, detail: string, color: Color3, onGo)
+		local t, d, b = rowCard(travelScroll, order, 64, onGo)
+		order += 1
+		t.Text = title
+		d.Text = detail
+		setBuy(b, true, "Fly!", color)
+	end
+	add("Big Island", "The hub. Lots of loose balloons, and your launcher.", COLORS.accent, function()
+		travel("hub", 0)
+	end)
+	for _, wild in s.Wilds do
+		add(wild.name .. " " .. string.rep("★", wild.tier), "Wild island: worth-more balloons and monsters to tame.", COLORS.good, function()
+			travel("wild", wild.index)
+		end)
+	end
+	for _, plot in s.Plots do
+		add(plot.name .. "'s island", "Go visit... or go steal!", Color3.fromRGB(255, 90, 110), function()
+			travel("plot", plot.index)
+		end)
+	end
+end
 
 -- Crates ----------------------------------------------------------------
 local cratesContent = createPanel("Crates", "Mystery Crate")
@@ -490,8 +689,8 @@ end
 ----------------------------------------------------------------------
 local menu = scaleRoot(make("Frame", {
 	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(0, 12, 0.5, 40),
-	Size = UDim2.fromOffset(150, 360),
+	Position = UDim2.new(0, 12, 0.5, 70),
+	Size = UDim2.fromOffset(150, 520),
 	BackgroundTransparency = 1,
 	Parent = gui,
 }, { make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) }))
@@ -500,7 +699,10 @@ local menuItems = {
 	{ text = "Fly Home", color = Color3.fromRGB(255, 90, 110), action = function()
 		say(request("GoHome"))
 	end },
-	{ text = "Upgrades", color = COLORS.accent, panel = "Upgrades" },
+	{ text = "Travel", color = Color3.fromRGB(90, 200, 255), panel = "Travel" },
+	{ text = "Pumps", color = COLORS.accent, panel = "Pumps" },
+	{ text = "Defense", color = Color3.fromRGB(120, 130, 255), panel = "Defense" },
+	{ text = "Monsters", color = COLORS.good, panel = "Monsters" },
 	{ text = "Crates", color = Color3.fromRGB(190, 90, 255), panel = "Crates" },
 	{ text = "Skins", color = Color3.fromRGB(60, 150, 255), panel = "Skins" },
 	{ text = "Daily Shop", color = Color3.fromRGB(255, 180, 40), panel = "Shop" },
@@ -509,7 +711,7 @@ local menuItems = {
 local menuButtons = {}
 for i, item in menuItems do
 	menuButtons[item.panel or item.text] = button({
-		Size = UDim2.fromOffset(150, 48),
+		Size = UDim2.fromOffset(150, 42),
 		BackgroundColor3 = item.color,
 		Text = item.text,
 		LayoutOrder = i,
@@ -567,40 +769,95 @@ end)
 -- Render
 ----------------------------------------------------------------------
 local function render(s)
-	coinsLabel.Text = "Coins: " .. Format.Number(s.Coins)
-	balloonsLabel.Text = "Island: " .. Format.Number(s.Balloons) .. " balloons (" .. s.Height .. " studs up)"
-	carryLabel.Text = (s.Stolen > 0 and "Carrying STOLEN " or "Carrying ") .. s.Carry .. " / " .. s.Capacity
-	carryLabel.TextColor3 = s.Stolen > 0 and COLORS.bad or COLORS.text
+	shown.coins, shown.balloons = s.Coins, s.Balloons
+	refreshCounters()
+	coinsRate.Text = "+" .. Format.Number(s.CoinsPerSecond) .. " coins / sec from your island"
+	balloonsRate.Text = "+" .. Format.Number(s.Production) .. " / sec  ·  island " .. s.Height .. " studs up"
+	if s.CarryMonster then
+		local species = Config.MonstersById[s.CarryMonster]
+		carryLabel.Text = "Carrying STOLEN " .. (species and species.name or "monster") .. "!"
+	else
+		carryLabel.Text = (s.Stolen > 0 and "Carrying STOLEN " or "Carrying ") .. Format.Number(s.Carry) .. " / " .. Format.Number(s.Capacity)
+	end
+	carryLabel.TextColor3 = (s.Stolen > 0 or s.CarryMonster) and COLORS.bad or COLORS.text
 	TweenService:Create(barFill, TweenInfo.new(0.15), { Size = UDim2.fromScale(math.clamp(s.Carry / math.max(1, s.Capacity), 0, 1), 1) }):Play()
-	pumpLabel.Text = "Pump: +" .. s.PumpRate .. " balloons / min"
+	multLabel.Text = "Monsters: " .. #s.Monsters .. " / " .. s.PenCapacity .. "  ·  x" .. string.format("%.2f", s.Multiplier) .. " boost"
+	pumpPower.Text = "+" .. Format.Number(s.ClickPower)
 
-	if s.Heists > 0 or s.Balloons > 150 then
+	local ownsPump = next(s.Producers) ~= nil
+	if s.Heists > 0 or s.Tamed > 0 or s.Balloons > 2000 then
 		hint.Visible = false
 	elseif s.Carry >= s.Capacity then
 		hint.Text = "Hands full! Press Fly Home, then tie your balloons to the post."
-	elseif s.Coins >= Config.Hands[2].cost and s.HandsLevel == 1 then
-		hint.Text = "Open Upgrades and get a Basket to carry more!"
+	elseif not ownsPump and s.Coins >= Config.Producers[1].cost then
+		hint.Text = "Open Pumps and buy a Hand Pump. It makes balloons for you!"
+	elseif ownsPump and s.Coins >= Config.TameCost[1] then
+		hint.Text = "Open Travel and fly to a wild island to tame a monster!"
+	elseif ownsPump then
+		hint.Text = "Balloons on your island earn coins. Grab loose balloons on any island too!"
 	end
 
-	-- Upgrades
-	local pump, nextPump = Config.Pumps[s.PumpLevel], Config.Pumps[s.PumpLevel + 1]
-	pumpTitle.Text = "Pump: " .. pump.name
-	if nextPump then
-		pumpDetail.Text = "Makes balloons for your island, even while you're away. Next: " .. nextPump.name .. " (" .. pump.rate .. " -> " .. nextPump.rate .. " / min)"
-		setBuy(pumpBuy, s.Coins >= nextPump.cost, Format.Number(nextPump.cost) .. " coins")
+	-- Pumps
+	clickTitle.Text = "Strong Arms (lvl " .. s.ClickLevel .. ")"
+	if s.ClickLevel < Config.MaxClickLevel then
+		local cost = Config.ClickUpgradeCost(s.ClickLevel)
+		clickDetail.Text = "Each PUMP! tap makes double: " .. Format.Number(Config.ClickPower(s.ClickLevel)) .. " -> " .. Format.Number(Config.ClickPower(s.ClickLevel + 1)) .. " (before monster boost)"
+		setBuy(clickBuy, s.Coins >= cost, Format.Number(cost) .. " coins")
 	else
-		pumpDetail.Text = "The best pump there is!"
-		setBuy(pumpBuy, false, "MAX")
+		clickDetail.Text = "The strongest arms in the sky!"
+		setBuy(clickBuy, false, "MAX")
 	end
 	local hands, nextHands = Config.Hands[s.HandsLevel], Config.Hands[s.HandsLevel + 1]
 	handsTitle.Text = "Carry: " .. hands.name
 	if nextHands then
-		handsDetail.Text = "How many balloons you can carry at once. Next: " .. nextHands.name .. " (" .. hands.capacity .. " -> " .. nextHands.capacity .. ")"
+		handsDetail.Text = "Loose balloons you can carry at once. Next: " .. nextHands.name .. " (" .. Format.Number(hands.capacity) .. " -> " .. Format.Number(nextHands.capacity) .. ")"
 		setBuy(handsBuy, s.Coins >= nextHands.cost, Format.Number(nextHands.cost) .. " coins")
 	else
 		handsDetail.Text = "You can carry the most!"
 		setBuy(handsBuy, false, "MAX")
 	end
+	local pumpMult = (s.Passes.MegaPump and 2 or 1) * s.Multiplier
+	local revealed = true
+	for _, producer in Config.Producers do
+		local row = producerRows[producer.id]
+		local owned = s.Producers[producer.id] or 0
+		local cost = Config.ProducerCost(producer, owned)
+		-- Cookie-clicker style: the next pump appears once you own the one before it.
+		row.card.Visible = revealed or owned > 0
+		revealed = owned > 0
+		row.title.Text = producer.name .. (owned > 0 and ("  x" .. owned) or "")
+		row.detail.Text = "+" .. Format.Number(producer.rate * pumpMult) .. " balloons / sec each"
+		setBuy(row.buy, s.Coins >= cost, Format.Number(cost) .. " coins")
+	end
+
+	-- Defense
+	for _, defense in Config.Defense do
+		local row = defenseRows[defense.key]
+		local level = s.Defense[defense.key] or 1
+		local nextCost = defense.costs[level + 1]
+		row.title.Text = defense.name .. " (lvl " .. level .. ")"
+		if nextCost then
+			row.detail.Text = defense.description .. " " .. defenseText(defense, level) .. " -> " .. defenseText(defense, level + 1)
+			setBuy(row.buy, s.Coins >= nextCost, Format.Number(nextCost) .. " coins")
+		else
+			row.detail.Text = defense.description .. " " .. defenseText(defense, level) .. " (max)"
+			setBuy(row.buy, false, "MAX")
+		end
+	end
+	local pen, nextPen = Config.Pens[s.PenLevel], Config.Pens[s.PenLevel + 1]
+	penTitle.Text = "Pen: " .. pen.name
+	if nextPen then
+		penDetail.Text = "How many monsters you can keep: " .. pen.capacity .. " -> " .. nextPen.capacity
+		setBuy(penBuy, s.Coins >= nextPen.cost, Format.Number(nextPen.cost) .. " coins")
+	else
+		penDetail.Text = "Room for " .. pen.capacity .. " monsters (max)"
+		setBuy(penBuy, false, "MAX")
+	end
+
+	-- Monsters and travel
+	monstersHeader.Text = #s.Monsters .. " / " .. s.PenCapacity .. " monsters. Each one boosts every balloon you make. Guard them: other players can steal them!"
+	rebuildMonsters(s)
+	rebuildTravel(s)
 
 	-- Crates (hidden for players where paid random items are restricted)
 	menuButtons.Crates.Visible = not s.CratesRestricted
@@ -650,6 +907,20 @@ local function render(s)
 		end
 	end
 end
+
+local tickAccum = 0
+RunService.Heartbeat:Connect(function(dt)
+	if not state then
+		return
+	end
+	shown.balloons += state.Production * dt
+	shown.coins += state.CoinsPerSecond * dt
+	tickAccum += dt
+	if tickAccum > 0.1 then
+		tickAccum = 0
+		refreshCounters()
+	end
+end)
 
 StateEvent.OnClientEvent:Connect(function(s)
 	state = s

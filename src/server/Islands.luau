@@ -1,5 +1,5 @@
--- Builds the hub and the ring of player islands, and floats each island
--- up or down to match its balloon count.
+-- Builds the world: the hub, the ring of player islands (which float up or
+-- down to match their balloon count), and far-out random wild islands.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,11 +14,13 @@ Islands.Handlers = {
 	hubPad = function(_player: Player, _plot) end, -- touched a hub launcher
 	islandPad = function(_player: Player, _plot) end, -- touched an island's "To Hub" pad
 	cloudSea = function(_player: Player) end, -- fell off
+	wildPad = function(_player: Player, _wild) end, -- touched a wild island's "To Hub" pad
 }
 
 local world: Folder
 local plots = {}
 local plotByPlayer: { [Player]: any } = {}
+local wilds = {}
 
 ----------------------------------------------------------------------
 -- Part helpers
@@ -133,7 +135,7 @@ local function buildHub()
 
 	-- Trees
 	local rng = Random.new(7)
-	for i = 1, 10 do
+	for i = 1, 22 do
 		local angle = rng:NextNumber(0, math.pi * 2)
 		local r = rng:NextNumber(20, Config.HubRadius - 15)
 		local base = top * CFrame.new(math.cos(angle) * r, 0, math.sin(angle) * r)
@@ -142,14 +144,14 @@ local function buildHub()
 	end
 
 	-- Decorative clouds around the world
-	for _ = 1, 30 do
+	for _ = 1, 90 do
 		local angle = rng:NextNumber(0, math.pi * 2)
-		local r = rng:NextNumber(100, 420)
+		local r = rng:NextNumber(140, 1600)
 		local cloud = part({
 			Name = "Cloud",
 			Shape = Enum.PartType.Ball,
 			Size = Vector3.new(1, 1, 1) * rng:NextNumber(14, 30),
-			Position = Vector3.new(math.cos(angle) * r, rng:NextNumber(-10, 140), math.sin(angle) * r),
+			Position = Vector3.new(math.cos(angle) * r, rng:NextNumber(-20, 320), math.sin(angle) * r),
 			Material = Enum.Material.SmoothPlastic,
 			Color = Color3.new(1, 1, 1),
 			Transparency = 0.15,
@@ -163,7 +165,7 @@ local function buildHub()
 	-- The cloud sea far below sends fallers home.
 	local sea = part({
 		Name = "CloudSea",
-		Size = Vector3.new(2048, 4, 2048),
+		Size = Vector3.new(2048, 4, 2048) * Vector3.new(2, 1, 2),
 		Position = Vector3.new(0, Config.CloudSeaHeight, 0),
 		Material = Enum.Material.SmoothPlastic,
 		Color = Color3.fromRGB(240, 245, 255),
@@ -334,6 +336,85 @@ local function buildIsland(plot, player: Player)
 	plot.stealPrompt = steal
 end
 
+----------------------------------------------------------------------
+-- Wild islands (random each server)
+----------------------------------------------------------------------
+local WILD_GRASS = {
+	Color3.fromRGB(255, 180, 210), -- strawberry
+	Color3.fromRGB(170, 240, 200), -- mint
+	Color3.fromRGB(200, 180, 255), -- lavender
+	Color3.fromRGB(255, 230, 150), -- butter
+	Color3.fromRGB(150, 220, 255), -- sky
+	Color3.fromRGB(140, 220, 110), -- grass
+}
+
+local function buildWild(index: number, rng: Random)
+	local count = Config.WildIslandCount
+	local angle = (index - 0.5) / count * math.pi * 2 + rng:NextNumber(-0.15, 0.15)
+	local distance = rng:NextNumber(Config.WildMinDistance, Config.WildMaxDistance)
+	local share = (distance - Config.WildMinDistance) / (Config.WildMaxDistance - Config.WildMinDistance)
+	local tier = math.clamp(math.floor(share * #Config.WildTiers) + 1, 1, #Config.WildTiers)
+	local radius = rng:NextNumber(38, 65)
+	local height = rng:NextNumber(30, 280)
+	local center = Vector3.new(Config.HubCenter.X + math.cos(angle) * distance, height, Config.HubCenter.Z + math.sin(angle) * distance)
+	local top = CFrame.new(center)
+	local grass = WILD_GRASS[rng:NextInteger(1, #WILD_GRASS)]
+
+	local model = Instance.new("Model")
+	model.Name = "Wild_" .. index
+	disc(top, radius, 6, { Name = "Grass", Material = Enum.Material.Grass, Color = grass, Parent = model })
+	disc(top * CFrame.new(0, -6, 0), radius * 0.8, 12, { Name = "Dirt", Material = Enum.Material.Ground, Color = grass:Lerp(Color3.fromRGB(120, 80, 60), 0.6), Parent = model })
+	disc(top * CFrame.new(0, -18, 0), radius * 0.45, 14, { Name = "Rock", Material = Enum.Material.Rock, Color = Color3.fromRGB(130, 120, 130), Parent = model })
+
+	-- Candy trees and mushrooms
+	for _ = 1, math.floor(radius / 6) do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local r = rng:NextNumber(radius * 0.35, radius - 6)
+		local base = top * CFrame.new(math.cos(a) * r, 0, math.sin(a) * r)
+		if rng:NextNumber() < 0.5 then
+			part({ Name = "Trunk", Size = Vector3.new(1.6, 7, 1.6), CFrame = base * CFrame.new(0, 3.5, 0), Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(255, 245, 235), Parent = model })
+			part({ Name = "Candy", Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(6, 9), CFrame = base * CFrame.new(0, 9, 0), Material = Enum.Material.SmoothPlastic, Color = Config.BalloonColors[rng:NextInteger(1, #Config.BalloonColors)], Parent = model })
+		else
+			part({ Name = "Stem", Size = Vector3.new(1.4, 3, 1.4), CFrame = base * CFrame.new(0, 1.5, 0), Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(250, 240, 220), Parent = model })
+			disc(base * CFrame.new(0, 4, 0), rng:NextNumber(2.5, 4), 1.4, { Name = "Cap", Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(255, 90, 110), Parent = model })
+		end
+	end
+
+	-- Name sign
+	local signAnchor = part({ Name = "Sign", Size = Vector3.one, Transparency = 1, CanCollide = false, CFrame = top * CFrame.new(0, 22, 0), Parent = model })
+	local stars = string.rep("*", tier)
+	billboard(signAnchor, Config.WildNames[(index - 1) % #Config.WildNames + 1] .. "  " .. stars, Color3.fromRGB(255, 255, 255), 0, Vector2.new(360, 60))
+
+	-- "To Hub" pad on the side facing the hub
+	local toHub = Vector3.new(Config.HubCenter.X - center.X, 0, Config.HubCenter.Z - center.Z).Unit
+	local wild = {
+		index = index,
+		name = Config.WildNames[(index - 1) % #Config.WildNames + 1],
+		tier = tier,
+		center = center,
+		radius = radius,
+		model = model,
+	}
+	local pad = disc(top * CFrame.new(toHub * (radius - 8) + Vector3.new(0, 0.6, 0)), 4.5, 1.2, {
+		Name = "ToHubPad",
+		Material = Enum.Material.Neon,
+		Color = Color3.fromRGB(120, 255, 170),
+		Parent = model,
+	})
+	billboard(pad, "To Hub", Color3.fromRGB(150, 255, 190), 4)
+	pad.Touched:Connect(function(hit)
+		local player = Players:GetPlayerFromCharacter(hit.Parent)
+		if player then
+			Islands.Handlers.wildPad(player, wild)
+		end
+	end)
+	model:SetAttribute("WildIndex", index)
+	model:SetAttribute("WildName", wild.name)
+	model:SetAttribute("Tier", tier)
+	model.Parent = world
+	return wild
+end
+
 function Islands.Init()
 	world = Instance.new("Folder")
 	world.Name = "World"
@@ -343,6 +424,10 @@ function Islands.Init()
 		plots[index] = { index = index, owner = nil, balloons = 0, shieldUntil = 0 }
 	end
 	buildHub()
+	local rng = Random.new()
+	for index = 1, Config.WildIslandCount do
+		wilds[index] = buildWild(index, rng)
+	end
 
 	RunService.Heartbeat:Connect(function(dt)
 		for _, plot in plots do
@@ -440,5 +525,24 @@ function Islands.IsOn(plot, position: Vector3): boolean
 	local flat = Vector3.new(position.X - pivot.X, 0, position.Z - pivot.Z)
 	return flat.Magnitude <= Config.PlotRadius + 4 and math.abs(position.Y - pivot.Y) < 20
 end
+
+function Islands.Wild()
+	return wilds
+end
+
+-- A random spot on a wild island, `inset` studs in from the edge.
+function Islands.RandomPointOn(center: Vector3, radius: number, inset: number, rng: Random): Vector3
+	local a = rng:NextNumber(0, math.pi * 2)
+	local r = rng:NextNumber(0, math.max(1, radius - inset))
+	return center + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+end
+
+function Islands.WildLandingCFrame(wild): CFrame
+	return CFrame.new(wild.center + Vector3.new(0, 4, 0))
+end
+
+-- Shared helpers for other server modules.
+Islands.Part = part
+Islands.Billboard = billboard
 
 return Islands

@@ -1,6 +1,6 @@
--- Loose balloons floating over the hub, free for anyone to grab.
+-- Loose balloons floating over the hub and the wild islands, free for
+-- anyone to grab. Each zone keeps its own count topped up.
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -15,21 +15,19 @@ end
 
 local rng = Random.new()
 local folder: Folder
-local balloons: { [BasePart]: { base: Vector3, phase: number } } = {}
 
-local function spawnBalloon()
+local function spawnBalloon(zone)
 	local golden = rng:NextNumber() < Config.GoldenChance
+	local value = zone.value * (golden and Config.GoldenMultiplier or 1)
 	local color = golden and Color3.fromRGB(255, 205, 50) or Config.BalloonColors[rng:NextInteger(1, #Config.BalloonColors)]
-	local balloon = Islands.MakeBalloon(color, golden and 4.5 or 3.5, golden and Enum.Material.Neon or nil)
+	local size = (golden and 4.5 or 3.5) + math.min(2, math.log10(zone.value))
+	local balloon = Islands.MakeBalloon(color, size, golden and Enum.Material.Neon or nil)
 	balloon.CanQuery = true
-	balloon:SetAttribute("Value", golden and Config.GoldenValue or 1)
+	balloon:SetAttribute("Value", value)
 
-	local angle = rng:NextNumber(0, math.pi * 2)
-	local r = rng:NextNumber(8, Config.HubRadius - 14)
-	local base = Config.HubCenter + Vector3.new(math.cos(angle) * r, 4, math.sin(angle) * r)
+	local base = Islands.RandomPointOn(zone.center, zone.radius, 12, rng) + Vector3.new(0, 4, 0)
 	balloon.Position = base
 	balloon.Parent = folder
-	balloons[balloon] = { base = base, phase = rng:NextNumber(0, math.pi * 2) }
 
 	local taken = false
 	balloon.Touched:Connect(function(hit)
@@ -37,11 +35,10 @@ local function spawnBalloon()
 			return
 		end
 		local player = Players:GetPlayerFromCharacter(hit.Parent)
-		if player and Field.OnGrab(player, balloon:GetAttribute("Value")) then
+		if player and Field.OnGrab(player, value) then
 			taken = true
-			balloons[balloon] = nil
 			balloon:Destroy()
-			task.delay(Config.FieldRespawnSeconds, spawnBalloon)
+			task.delay(Config.FieldRespawnSeconds, spawnBalloon, zone)
 		end
 	end)
 end
@@ -50,16 +47,26 @@ function Field.Init()
 	folder = Instance.new("Folder")
 	folder.Name = "FieldBalloons"
 	folder.Parent = workspace
-	for _ = 1, Config.FieldBalloons do
-		spawnBalloon()
+
+	local zones = {
+		{ center = Config.HubCenter, radius = Config.HubRadius, count = Config.HubBalloons, value = 1 },
+	}
+	for _, wild in Islands.Wild() do
+		table.insert(zones, {
+			center = wild.center,
+			radius = wild.radius,
+			count = Config.WildBalloonsPerIsland,
+			value = Config.WildTiers[wild.tier].balloonValue,
+		})
 	end
-	-- Gentle bobbing.
-	RunService.Heartbeat:Connect(function()
-		local now = os.clock()
-		for balloon, info in balloons do
-			balloon.Position = info.base + Vector3.new(0, math.sin(now * 2 + info.phase) * 0.6, 0)
+	for _, zone in zones do
+		for _ = 1, zone.count do
+			spawnBalloon(zone)
 		end
-	end)
+	end
+
+	-- Bobbing is done on each client (Effects), so 150 moving balloons
+	-- don't flood the network.
 end
 
 return Field

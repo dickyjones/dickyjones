@@ -7,16 +7,22 @@ local Players = game:GetService("Players")
 
 local ProfileStore = require(script.Parent.Packages.ProfileStore)
 
-local STORE_NAME = "BalloonHeist_v1"
+local STORE_NAME = "BalloonHeist_v2"
 
 local TEMPLATE = {
 	Coins = 0,
 	Balloons = 10, -- tied to your island (Config.StarterBalloons)
 	BestBalloons = 10,
-	PumpLevel = 1,
+	Producers = {}, -- producer id -> how many you own
+	ClickLevel = 1,
 	HandsLevel = 1,
+	PenLevel = 1,
+	Defense = { Lock = 1, Vault = 1, Bubble = 1 },
+	Monsters = {}, -- { id = number, s = species id }
+	NextMonsterId = 1,
 	Heists = 0,
 	Bonks = 0,
+	Tamed = 0,
 	LastSeen = 0, -- os.time(), for offline pump earnings
 	Skins = { Party = true },
 	EquippedSkin = "Party",

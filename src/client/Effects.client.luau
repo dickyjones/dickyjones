@@ -70,9 +70,42 @@ NotifyEvent.OnClientEvent:Connect(function(_text, kind)
 	end
 end)
 
+NotifyEvent.OnClientEvent:Connect(function(_text, kind)
+	if type(kind) == "string" and string.sub(kind, 1, 5) == "tame:" then
+		local rarity = tonumber(string.sub(kind, 6)) or 1
+		playSound(Config.Sounds.Tie, 0.9, 0.7 + rarity * 0.12)
+		shake(0.1 + rarity * 0.06, 0.3)
+	end
+end)
+
 RevealEvent.OnClientEvent:Connect(function(_skinId, rarity)
 	playSound(Config.Sounds.Pop, 0.9, 0.6 + rarity * 0.15)
 	shake(0.1 + rarity * 0.08, 0.3 + rarity * 0.1)
+end)
+
+----------------------------------------------------------------------
+-- Loose balloons bob gently. Done here so the server doesn't have to
+-- send 150 moving balloons over the network.
+----------------------------------------------------------------------
+local fieldFolder = workspace:WaitForChild("FieldBalloons")
+local bobbing: { [BasePart]: { base: Vector3, phase: number } } = {}
+local function addBobber(balloon: Instance)
+	if balloon:IsA("BasePart") then
+		bobbing[balloon] = { base = balloon.Position, phase = rng:NextNumber(0, math.pi * 2) }
+	end
+end
+for _, balloon in fieldFolder:GetChildren() do
+	addBobber(balloon)
+end
+fieldFolder.ChildAdded:Connect(addBobber)
+fieldFolder.ChildRemoved:Connect(function(balloon)
+	bobbing[balloon :: BasePart] = nil
+end)
+RunService.RenderStepped:Connect(function()
+	local now = os.clock()
+	for balloon, info in bobbing do
+		balloon.Position = info.base + Vector3.new(0, math.sin(now * 2 + info.phase) * 0.6, 0)
+	end
 end)
 
 ----------------------------------------------------------------------
