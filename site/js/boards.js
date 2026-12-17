@@ -7,7 +7,7 @@
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const LKEY = "orbit.posts.v1";
 
-  let board = "jg", openThread = 0, replyTo = 0, posts = [], unsub = null, db = null, lastPost = 0;
+  let mode = "index", board = "jg", openThread = 0, replyTo = 0, posts = [], unsub = null, db = null, lastPost = 0;
 
   // ---------- storage ----------
   const local = {
@@ -88,6 +88,18 @@
     $("cancelReply").style.display = replyTo ? "" : "none";
     $("backIdx").style.display = openThread ? "" : "none";
 
+    document.querySelectorAll("#bMode button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === mode));
+    if (mode === "catalog" && !openThread && ops.length) {
+      $("threads").innerHTML = `<div class="catalog">${ops.map(op => {
+        const r = kids(op.no);
+        return `<button class="cat" data-open="${op.no}">
+          <span class="cat-r">R: ${r.length}</span>
+          <b>${esc(op.sub || "(no subject)")}</b>
+          <span class="cat-t">${esc(op.text.slice(0, 140))}${op.text.length > 140 ? "…" : ""}</span>
+          <span class="small">${esc(when(bump(op)))}</span></button>`;
+      }).join("")}</div>`;
+      return;
+    }
     let html = "";
     const list = openThread ? ops.filter(o => o.no === openThread) : ops;
     for (const op of list) {
@@ -135,6 +147,7 @@
 
   $("threads").addEventListener("click", e => {
     const t = e.target;
+    if (!t.dataset.open && t.closest(".cat")) { openThread = +t.closest(".cat").dataset.open; replyTo = openThread; render(); $("boards").scrollIntoView(); return; }
     if (t.dataset.open) { e.preventDefault(); openThread = +t.dataset.open; replyTo = openThread; render(); $("boards").scrollIntoView(); return; }
     if (t.dataset.reply) {
       replyTo = +t.dataset.reply; render();
@@ -148,6 +161,7 @@
       if (el) { el.scrollIntoView({ block: "center" }); el.style.outline = "2px solid #ffe14a"; setTimeout(() => (el.style.outline = ""), 1400); }
     }
   });
+  $("bMode").addEventListener("click", e => { const m = e.target.closest("button")?.dataset.m; if (m) { mode = m; openThread = 0; replyTo = 0; render(); } });
   $("cancelReply").addEventListener("click", () => { replyTo = 0; openThread = 0; render(); });
   $("backIdx").addEventListener("click", () => { openThread = 0; replyTo = 0; render(); });
 

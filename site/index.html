@@ -14,40 +14,71 @@
 <div id="crt" aria-hidden="true"><i class="roll"></i></div>
 <div id="bezel" aria-hidden="true"></div>
 <div id="trail" aria-hidden="true"></div>
+<div id="osd" aria-live="polite"></div>
+<div id="counter" aria-hidden="true"><b id="cState">▶ PLAY</b> <span id="cTime">0:00:00</span> <small>SP</small></div>
+
 
 <div class="ticker" aria-hidden="true"><span id="ticker"></span></div>
-
-<header class="top">
-  <div class="hero">
-    <div>
-      <div class="signs"><span class="onair"><i></i> ON AIR · <span id="clock">02:00:00</span></span><span class="neon">OPEN <b>'TIL 2AM</b></span></div>
+<header class="street" id="street">
+  <div class="sky" aria-hidden="true"><i class="moon"></i></div>
+  <svg class="city far" id="cityFar" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 1600 400"></svg>
+  <svg class="city near" id="cityNear" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 1600 400"></svg>
+  <div class="store">
+    <div class="lightbox">
       <h1 class="logo glitch" data-text="2AM ORBIT">2AM <b>ORBIT</b></h1>
-      <div class="tagline">video · games · anime · late-night signal</div>
-      <p class="lede">The late-night video store for the strange stuff: Japan-only imports, forgotten PS1 discs, quiet anime nobody else rented, and the small creators who keep it all alive. Lights are on, the TV in the corner is playing, nobody is at the counter but a robot.</p>
-      <p><a class="btn" href="#reviews">Browse the shelves</a> <a class="btn alt" href="#boards">Enter the boards</a></p>
+      <span class="lb-sub">VIDEO · GAMES · ANIME · <span class="onair"><i></i> ON AIR <span id="clock">02:00:00</span></span></span>
     </div>
-    <div class="tv" aria-label="VEKTOR, the station's robot host, DJing in 3D on an old CRT television">
-      <div class="tv-screen">
-        <canvas id="dj" aria-hidden="true"></canvas>
-        <span class="ch">CH-02</span>
-        <div class="glare"></div>
+    <div class="awning" aria-hidden="true"></div>
+    <div class="shopfront">
+      <div class="window w-tv">
+        <span class="neon">OPEN <b>'TIL 2AM</b></span>
+        <div class="tv" aria-label="VEKTOR, the station's robot host, DJing in 3D on an old CRT television">
+          <div class="tv-screen">
+            <canvas id="dj" aria-hidden="true"></canvas>
+            <span class="ch">CH-02</span>
+            <div class="glare"></div>
+          </div>
+          <div class="tv-panel">
+            <div class="say" id="say" aria-live="polite"></div>
+            <div class="knobs" aria-hidden="true"><i></i><i></i><span class="led"></span></div>
+          </div>
+          <div class="tv-brand" aria-hidden="true">ORBITRON · TRINITUBE 14"</div>
+        </div>
       </div>
-      <div class="tv-panel">
-        <div class="say" id="say" aria-live="polite"></div>
-        <div class="knobs" aria-hidden="true"><i></i><i></i><span class="led"></span></div>
+      <a class="door" href="#reviews" aria-label="Walk in: browse the shelves">
+        <span class="door-sign">COME IN<br><b>WE'RE OPEN</b></span>
+        <span class="hours">HOURS<br>7PM – 2AM<br>EVERY NIGHT</span>
+        <span class="handle"></span>
+        <span class="drop">NIGHT DROP</span>
+      </a>
+      <div class="window w-posters" id="posters" aria-label="Posters in the store window">
+        <div class="decal">NEW ON THE SHELF</div>
+        <div class="poster-row" id="posterRow"></div>
+        <div class="decal small-d">BE KIND · REWIND</div>
       </div>
-      <div class="tv-brand" aria-hidden="true">ORBITRON · TRINITUBE 14"</div>
     </div>
   </div>
+  <div class="sidewalk">
+    <div class="aframe">
+      <div class="chalk">
+        <div class="chalk-h">TONIGHT</div>
+        <p>The late-night video store for the strange stuff: Japan-only imports, forgotten PS1 discs, quiet anime nobody else rented, and the small creators who keep it all alive.</p>
+        <p class="chalk-s">Nobody at the counter but a robot. He's DJing.</p>
+        <p class="ctas"><a class="btn" href="#reviews">Browse the shelves</a><a class="btn alt" href="#boards">Enter the boards</a></p>
+      </div>
+    </div>
+    <p class="hint">press <kbd>1</kbd>–<kbd>5</kbd> to change channel</p>
+  </div>
+  <canvas id="rain" aria-hidden="true"></canvas>
 </header>
 
 <nav class="main" aria-label="Sections">
   <div class="in">
-    <a href="#home">HOME</a>
-    <a href="#reviews">SHELVES</a>
-    <a href="#news">CORKBOARD</a>
-    <a href="#boards">BOARDS</a>
-    <a href="#creator">CREATOR OF THE WEEK</a>
+    <a href="#home"><i class="chn">01</i>HOME</a>
+    <a href="#reviews"><i class="chn">02</i>SHELVES</a>
+    <a href="#news"><i class="chn">03</i>CORKBOARD</a>
+    <a href="#boards"><i class="chn">04</i>BOARDS</a>
+    <a href="#creator"><i class="chn">05</i>CREATOR OF THE WEEK</a>
     <span class="tint" role="group" aria-label="Colour scheme" id="tint"></span>
     <span class="hits">YOUR VISITS <b id="hits">000000</b></span>
   </div>
@@ -81,22 +112,18 @@
         <div class="bar"><span>CREATOR_OF_THE_WEEK</span><span class="x"><i></i><i></i><i></i></span></div>
         <div class="body" id="homeCotw"></div>
       </div>
-      <div class="box">
-        <div class="bar"><span>BOARDS.LNK</span><span class="x"><i></i><i></i><i></i></span></div>
-        <div class="body" id="homeBoards"></div>
+      <div class="directory">
+        <div class="dir-h">STORE DIRECTORY</div>
+        <div id="homeBoards"></div>
       </div>
       <div class="box">
         <div class="bar"><span>COLOR_SIGNAL.PAL</span><span class="x"><i></i><i></i><i></i></span></div>
         <div class="body" id="palInfo"></div>
       </div>
-      <div class="box">
-        <div class="bar"><span>TONIGHT'S_SCHEDULE</span><span class="x"><i></i><i></i><i></i></span></div>
-        <div class="body">
-          <table style="width:100%;border-collapse:collapse;font-size:18px">
-            <tbody id="sched"></tbody>
-          </table>
-          <p class="small">Schedule is the station's mood guide, not a real broadcast.</p>
-        </div>
+      <div class="tvguide">
+        <div class="tg-h"><b>TV GUIDE</b><span>late night · ch 02</span></div>
+        <table><tbody id="sched"></tbody></table>
+        <p class="tg-f">Schedule is the station's mood guide, not a real broadcast.</p>
       </div>
       <div class="box">
         <div class="bar"><span>GUESTBOOK.HTM</span><span class="x"><i></i><i></i><i></i></span></div>
@@ -117,6 +144,13 @@
     <button data-f="all" aria-pressed="true">WHOLE STORE</button>
     <button data-f="game" aria-pressed="false">AISLE 1 · GAMES</button>
     <button data-f="anime" aria-pressed="false">AISLE 2 · ANIME</button>
+  </div>
+  <div class="shelf-tools">
+    <label for="shelfQ" class="sr">Search the shelves</label>
+    <input id="shelfQ" type="search" placeholder="search the shelves: title, studio, vibe…" autocomplete="off">
+    <label for="shelfSort" class="sr">Sort</label>
+    <select id="shelfSort"><option value="shelf">shelf order</option><option value="score">highest rated</option><option value="year">oldest first</option><option value="title">A to Z</option></select>
+    <span class="status" id="shelfCount" aria-live="polite"></span>
   </div>
   <div class="grid">
     <div id="shelves"></div>
@@ -174,6 +208,7 @@
     </div>
   </form>
 
+  <div class="bmode" id="bMode" role="group" aria-label="Board view"><button data-m="index" aria-pressed="true" class="ghost">INDEX</button><button data-m="catalog" aria-pressed="false" class="ghost">CATALOG</button></div>
   <div id="threads"></div>
 </section>
 
@@ -254,6 +289,7 @@
 <script src="js/app.js"></script>
 <script src="js/radio.js"></script>
 <script src="js/store.js"></script>
+<script src="js/street.js"></script>
 <script src="js/boards.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/dj.js"></script>

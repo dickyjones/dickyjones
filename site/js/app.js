@@ -11,13 +11,34 @@
 
   // ---------- routing on the hash ----------
   const views = ["home", "reviews", "news", "boards", "creator"];
-  function route() {
-    const v = views.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
+  const names = ["HOME", "SHELVES", "CORKBOARD", "BOARDS", "CREATOR"];
+  let first = true, osdT;
+  function osd(v) {
+    const i = views.indexOf(v), el = $("osd");
+    el.innerHTML = `<b>CH ${String(i + 1).padStart(2, "0")}</b><span>${names[i]}</span>`;
+    el.classList.remove("on"); void el.offsetWidth; el.classList.add("on");
+    clearTimeout(osdT); osdT = setTimeout(() => el.classList.remove("on"), 2200);
+  }
+  function show(v) {
     document.querySelectorAll("section.view").forEach(s => s.classList.toggle("on", s.id === v));
     document.querySelectorAll("nav.main a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + v));
-    if (location.hash) document.querySelector("nav.main").scrollIntoView({ block: "start" });
-    glitch();
   }
+  function route() {
+    const v = views.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
+    const go = () => { show(v); if (location.hash && !first) document.querySelector("nav.main").scrollIntoView({ block: "start" }); };
+    // channel change: the old picture collapses like a CRT switching off, the new one blooms in
+    if (!first && !reduce && document.startViewTransition) document.startViewTransition(go);
+    else { go(); if (!first) glitch(); }
+    if (!first) osd(v);
+    first = false;
+    if (location.hash && views.includes(location.hash.slice(1))) setTimeout(() => document.querySelector("nav.main").scrollIntoView({ block: "start" }), 0);
+  }
+  // a TV remote: number keys change the channel
+  addEventListener("keydown", e => {
+    if (e.target.closest("input,textarea,select,[contenteditable]") || e.metaKey || e.ctrlKey || e.altKey) return;
+    const n = +e.key;
+    if (n >= 1 && n <= 5) location.hash = views[n - 1];
+  });
   addEventListener("hashchange", route);
 
   // ---------- ticker, clock, hits ----------
@@ -85,7 +106,7 @@
   $("homeNews").innerHTML = O.news.slice(0, 3).map(newsItem).join("") + `<a href="#news">all dispatches ▸</a>`;
 
   // ---------- home sidebar ----------
-  $("homeBoards").innerHTML = O.boards.map(b => `<p style="margin:0 0 10px"><a href="#boards" data-board="${b.id}"><b>${esc(b.name)}</b></a><br><span class="small">${esc(b.desc)}</span></p>`).join("");
+  $("homeBoards").innerHTML = O.boards.map(b => `<a class="dir-row" href="#boards" data-board="${b.id}"><b>/${b.id}/</b><span>${esc(b.name.split(" - ")[1])}</span><i>▸</i></a>`).join("");
   $("homeBoards").addEventListener("click", e => {
     const b = e.target.closest("a")?.dataset.board;
     if (b) setTimeout(() => document.querySelector(`#boardTabs button[data-b="${b}"]`)?.click(), 0);
@@ -93,7 +114,7 @@
   $("sched").innerHTML = [
     ["11:00p", "import hour: ps1 discs"], ["12:00a", "quiet anime block"], ["01:00a", "board check-in"],
     ["02:00a", "lofi radio, lights off"], ["03:00a", "static. go to bed."]
-  ].map(([t, s]) => `<tr><td style="color:var(--sun);padding:4px 10px 4px 0;white-space:nowrap">${t}</td><td>${s}</td></tr>`).join("");
+  ].map(([t, s]) => `<tr><td>${t}</td><td>${s}</td></tr>`).join("");
 
   // ---------- creator of the week ----------
   const c = O.creatorOfWeek;

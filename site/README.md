@@ -16,6 +16,15 @@ Open `index.html` in a browser, or serve the folder: `python3 -m http.server`.
 - **Colour schemes** from Sanzo Wada's *A Dictionary of Color Combinations* (配色総鑑). Pick one with the TINT swatches in the nav. Every review cover also uses a Wada combination, with its number shown. Hex values come from github.com/mattdesl/dictionary-of-colour-combinations.
 - Curved CRT glass over the whole page (rounded tube corners, glare, a rolling bar, colour fringing, flicker, grain), plus a CRT shader on the 3D screen. Also: scanlines, VHS noise, RGB-split glitches, screen tearing, a cursor trail, a webring and an under-construction sign. Effects turn off under `prefers-reduced-motion`.
 
+## Street, channels and motion
+
+- The header is a storefront on a rainy street at night: a skyline with lit windows, a moon, a lightbox sign, an awning, the TV in the window, a door, posters and a shelf seen through the glass, and a chalkboard sign out front. Layers drift with the pointer, and with scrolling where scroll-driven animations are supported.
+- Sections are TV channels. Number keys 1 to 5 change channel, a VCR on-screen display shows which one, and browsers that support view transitions play a CRT switch-off/switch-on effect.
+- A VCR tape counter in the corner runs as you scroll (FF and REW).
+- Boxes, shelves, flyers and threads rise in as they scroll into view, using `animation-timeline: view()` inside `@supports` so other browsers just show them.
+- Shelves have search and sort. Opening a tape shows a 3D clamshell box you can drag or turn with the arrow keys.
+- Boards have an Index and a Catalog view.
+
 ## Data and storage
 
 - Content lives in `js/data.js`. Edit the arrays to add reviews, news, bumps or boards.
