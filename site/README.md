@@ -1,0 +1,21 @@
+# 2AM ORBIT
+
+A late-90s / early-2000s fan site for niche Japanese games and cult anime, built in the style of a late-night anime block.
+
+Open `index.html` in a browser, or serve the folder: `python3 -m http.server`.
+
+## What's in it
+
+- **Home**: an ON AIR hero with VEKTOR, the station's robot host, black lowercase bumper cards, a featured review that changes daily, dispatches, a schedule and a guestbook.
+- **Reviews**: 12 real releases (6 games, 6 anime) with generated cover art, scores and full write-ups. Filter by games or anime.
+- **News**: the station's dispatch log.
+- **Boards**: chan-style anonymous boards (`/jg/`, `/a/`, `/lo/`, `/cw/`) with threads, replies, `>greentext`, `>>quotes`, `name#secret` tripcodes and 15 s flood control.
+- **Creator of the Week**: a nomination form that requires credit (a link to the creator's own page) and permission. Nominations wait in a moderation queue.
+- **ORBIT FM**: a lofi radio generated live with Web Audio (keys, bass, swung drums, vinyl crackle). It has three channels and no audio files.
+- CRT scanlines, VHS noise, RGB-split glitches, screen tearing, a cursor trail, a webring and an under-construction sign. Effects turn off under `prefers-reduced-motion`.
+
+## Data and storage
+
+- Content lives in `js/data.js`. Edit the arrays to add reviews, news, bumps or boards.
+- When the page runs as a hosted Claude artifact with the `db` capability, board posts (`posts` collection) and nominations (`submissions` collection) are shared between visitors. Anywhere else they're saved in the visitor's own browser (`localStorage`), so posts don't reach other people until you connect a real backend.
+- The featured creator and the Hall of Past Weeks are fictional placeholders. Replace them with real, approved nominations.

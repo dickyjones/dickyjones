@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2AM ORBIT</title>
+<meta name="claude:search" content="A late-90s, early-2000s style fan site broadcasting at 2am: reviews of niche Japanese games and cult anime, station news, anonymous chan-style message boards, and a Creator of the Week where people share lesser-known creators with credit and permission. It has CRT scanlines, glitch effects, black lowercase bumper cards and a lofi radio generated in the browser. Resembles a retro anime block fan page or an old-school web portal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;900&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="noise" aria-hidden="true"></canvas>
+<div id="crt" aria-hidden="true"></div>
+<div id="trail" aria-hidden="true"></div>
+
+<div class="ticker" aria-hidden="true"><span id="ticker"></span></div>
+
+<header class="top">
+  <div class="hero">
+    <div>
+      <span class="onair"><i></i> ON AIR · <span id="clock">02:00:00</span></span>
+      <h1 class="logo glitch" data-text="2AM ORBIT">2AM <b>ORBIT</b></h1>
+      <div class="tagline">niche japanese games · cult anime · late-night signal</div>
+      <p class="lede">A fan station for the strange stuff: Japan-only imports, forgotten PS1 discs, quiet anime nobody else watched, and the small creators who keep it all alive.</p>
+      <p><a class="btn" href="#reviews">Read the reviews</a> <a class="btn" href="#boards" style="background:var(--mag);color:#fff;border-color:#ff9cc6">Enter the boards</a></p>
+    </div>
+    <div class="monitor" aria-label="VEKTOR, the station's robot host, on a monitor">
+      <span class="ch">CH-02</span>
+      <svg viewBox="0 0 320 240" role="img" aria-label="Robot host on the bridge of a space station">
+        <defs>
+          <radialGradient id="glow" cx=".5" cy=".45" r=".7"><stop offset="0" stop-color="#123a5a"/><stop offset="1" stop-color="#02040a"/></radialGradient>
+          <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d8e2ee"/><stop offset=".5" stop-color="#7f8ea3"/><stop offset="1" stop-color="#2e3646"/></linearGradient>
+        </defs>
+        <rect width="320" height="240" fill="url(#glow)"/>
+        <!-- stars -->
+        <g fill="#fff" id="stars"></g>
+        <!-- planet -->
+        <circle cx="260" cy="56" r="34" fill="#ff2e88" opacity=".85"/>
+        <ellipse cx="260" cy="56" rx="58" ry="9" fill="none" stroke="#ffe14a" stroke-width="2" transform="rotate(-14 260 56)"/>
+        <!-- bridge window frame -->
+        <path d="M0 150 L60 120 L260 120 L320 150 L320 240 L0 240Z" fill="#0a0f1a" stroke="#19e6d0" stroke-width="1.5"/>
+        <g stroke="#19e6d0" stroke-width=".6" opacity=".5">
+          <line x1="60" y1="120" x2="20" y2="240"/><line x1="260" y1="120" x2="300" y2="240"/>
+          <line x1="0" y1="190" x2="320" y2="190"/>
+        </g>
+        <!-- console lights -->
+        <g id="lights"></g>
+        <!-- robot -->
+        <g id="bot" transform="translate(160 132)">
+          <rect x="-46" y="20" width="92" height="70" rx="10" fill="url(#metal)" stroke="#000" stroke-width="2"/>
+          <rect x="-30" y="34" width="60" height="16" fill="#000" stroke="#19e6d0"/>
+          <rect x="-26" y="38" width="10" height="8" fill="#7dff6a" class="eq"/>
+          <rect x="-12" y="38" width="10" height="8" fill="#19e6d0" class="eq"/>
+          <rect x="2" y="38" width="10" height="8" fill="#ffe14a" class="eq"/>
+          <rect x="16" y="38" width="10" height="8" fill="#ff2e88" class="eq"/>
+          <rect x="-8" y="8" width="16" height="14" fill="#2e3646"/>
+          <path d="M-42 -40 Q0 -62 42 -40 L46 6 Q0 18 -46 6Z" fill="url(#metal)" stroke="#000" stroke-width="2"/>
+          <path d="M-34 -26 L34 -26 L30 -4 L-30 -4Z" fill="#000" stroke="#19e6d0" stroke-width="1.5"/>
+          <rect id="eyeL" x="-24" y="-20" width="16" height="8" fill="#19e6d0"/>
+          <rect id="eyeR" x="8" y="-20" width="16" height="8" fill="#19e6d0"/>
+          <line x1="0" y1="-52" x2="0" y2="-70" stroke="#7f8ea3" stroke-width="3"/>
+          <circle cx="0" cy="-72" r="5" fill="#ff2e88" class="beacon"/>
+          <path d="M-60 -30 l14 6 l0 22 l-14 6Z M60 -30 l-14 6 l0 22 l14 6Z" fill="#2e3646" stroke="#000"/>
+        </g>
+      </svg>
+      <div class="say" id="say" aria-live="polite"></div>
+    </div>
+  </div>
+</header>
+
+<nav class="main" aria-label="Sections">
+  <div class="in">
+    <a href="#home">HOME</a>
+    <a href="#reviews">REVIEWS</a>
+    <a href="#news">NEWS</a>
+    <a href="#boards">BOARDS</a>
+    <a href="#creator">CREATOR OF THE WEEK</a>
+    <span class="hits">YOUR VISITS <b id="hits">000000</b></span>
+  </div>
+</nav>
+
+<main>
+
+<!-- HOME -->
+<section class="view" id="home">
+  <div class="grid">
+    <div>
+      <div class="bump" id="bump" aria-live="polite"><p></p><small>[bump] tap to change</small></div>
+
+      <div class="box">
+        <div class="bar"><span>FEATURED_REVIEW.EXE</span><span class="x"><i></i><i></i><i></i></span></div>
+        <div class="body" id="featured"></div>
+      </div>
+
+      <div class="box">
+        <div class="bar"><span>LATEST_DISPATCHES.TXT</span><span class="x"><i></i><i></i><i></i></span></div>
+        <div class="body" id="homeNews"></div>
+      </div>
+    </div>
+
+    <aside>
+      <div class="box">
+        <div class="bar"><span>CREATOR_OF_THE_WEEK</span><span class="x"><i></i><i></i><i></i></span></div>
+        <div class="body" id="homeCotw"></div>
+      </div>
+      <div class="box">
+        <div class="bar"><span>BOARDS.LNK</span><span class="x"><i></i><i></i><i></i></span></div>
+        <div class="body" id="homeBoards"></div>
+      </div>
+      <div class="box">
+        <div class="bar"><span>TONIGHT'S_SCHEDULE</span><span class="x"><i></i><i></i><i></i></span></div>
+        <div class="body">
+          <table style="width:100%;border-collapse:collapse;font-size:18px">
+            <tbody id="sched"></tbody>
+          </table>
+          <p class="small">Schedule is the station's mood guide, not a real broadcast.</p>
+        </div>
+      </div>
+      <div class="box">
+        <div class="bar"><span>GUESTBOOK.HTM</span><span class="x"><i></i><i></i><i></i></span></div>
+        <div class="body">
+          <p class="small" style="margin-top:0">Sign the guestbook in <a href="#boards">/cw/</a>. Old habits.</p>
+          <div class="construct"><span>UNDER CONSTRUCTION</span></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- REVIEWS -->
+<section class="view" id="reviews">
+  <h2>REVIEWS</h2>
+  <p>Strange games and quiet anime, scored mostly on vibes. Each one is a real release, and each opinion is ours.</p>
+  <div class="filters" id="revFilter" role="group" aria-label="Filter reviews">
+    <button data-f="all" aria-pressed="true">ALL</button>
+    <button data-f="game" aria-pressed="false">GAMES</button>
+    <button data-f="anime" aria-pressed="false">ANIME</button>
+  </div>
+  <div class="revs" id="revList"></div>
+</section>
+
+<!-- NEWS -->
+<section class="view" id="news">
+  <h2>NEWS // DISPATCHES</h2>
+  <p>Station log. New reviews, board openings, radio updates and the import shelf.</p>
+  <div class="grid">
+    <div class="box"><div class="bar"><span>DISPATCH_LOG.TXT</span><span class="x"><i></i><i></i><i></i></span></div>
+      <div class="body" id="newsList"></div></div>
+    <aside>
+      <div class="bump" id="bump2"><p></p><small>[bump]</small></div>
+      <div class="box"><div class="bar"><span>TIP_LINE</span><span class="x"><i></i><i></i><i></i></span></div>
+        <div class="body"><p style="margin-top:0">Got a lead on an import, a translation patch or a deep-cut series? Post it in <a href="#boards">/jg/</a> or <a href="#boards">/a/</a>.</p></div></div>
+    </aside>
+  </div>
+</section>
+
+<!-- BOARDS -->
+<section class="view" id="boards">
+  <div class="boardtabs" id="boardTabs" role="group" aria-label="Choose a board"></div>
+  <div class="boardhead">
+    <h2 id="bName">/jg/</h2>
+    <div class="bdesc" id="bDesc"></div>
+    <div class="small" id="bRules"></div>
+  </div>
+
+  <form class="postform" id="postForm" autocomplete="off">
+    <h3 id="formTitle" style="margin-top:0">Start a new thread</h3>
+    <div class="row">
+      <div><label for="pName">Name <span class="small">(use name#secret for a tripcode)</span></label><input id="pName" maxlength="60" placeholder="Anonymous"></div>
+      <div><label for="pSub">Subject</label><input id="pSub" maxlength="80"></div>
+    </div>
+    <label for="pText">Comment <span class="small">(&gt;greentext, &gt;&gt;123 to quote)</span></label>
+    <textarea id="pText" maxlength="2000" required></textarea>
+    <div class="acts">
+      <span class="status" id="bStatus" aria-live="polite"></span>
+      <button type="button" class="ghost" id="backIdx">◂ Board index</button>
+      <button type="button" class="ghost" id="cancelReply">Cancel reply</button>
+      <button type="submit" class="alt" id="pPost">POST</button>
+    </div>
+  </form>
+
+  <div id="threads"></div>
+</section>
+
+<!-- CREATOR OF THE WEEK -->
+<section class="view" id="creator">
+  <h2>CREATOR OF THE WEEK</h2>
+  <p>Every week we put one lesser-known creator in the spotlight. Artists, beatmakers, fan translators, modders, zine folks. You nominate, we feature. <b style="color:var(--sun)">Two rules: credit the creator and get their permission.</b></p>
+
+  <div class="cotw">
+    <div class="card" id="cotwCard"></div>
+    <div>
+      <div class="box">
+        <div class="bar"><span>NOMINATE_A_CREATOR.FRM</span><span class="x"><i></i><i></i><i></i></span></div>
+        <form class="body" id="subForm" autocomplete="off">
+          <label for="sHandle">Creator's name or handle *</label>
+          <input id="sHandle" maxlength="60" required>
+          <label for="sLink">Link to their own page (https://…) *</label>
+          <input id="sLink" type="url" maxlength="300" required placeholder="https://">
+          <label for="sCraft">What do they make? *</label>
+          <input id="sCraft" maxlength="120" required placeholder="pixel art, beat tapes, fan translations…">
+          <label for="sWhy">Why should people know them? *</label>
+          <textarea id="sWhy" maxlength="800" required></textarea>
+          <label for="sProof">How did they give permission? *</label>
+          <input id="sProof" maxlength="200" required placeholder="e.g. replied yes to my DM on 12/10, or I am the creator">
+          <label for="sBy">Your handle (for the credit line)</label>
+          <input id="sBy" maxlength="40" placeholder="Anonymous">
+          <label class="check" for="sCredit"><input type="checkbox" id="sCredit" required> I've credited the creator by name and linked their own page, not a repost.</label>
+          <label class="check" for="sPerm"><input type="checkbox" id="sPerm" required> I have the creator's permission to feature them, or I am the creator.</label>
+          <p style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="submit" class="alt">SUBMIT NOMINATION</button><span class="status" id="sStatus" aria-live="polite"></span></p>
+          <p class="small">Every nomination goes into a moderation queue first. No permission, no feature. Stolen or uncredited work gets removed.</p>
+        </form>
+      </div>
+      <div class="box">
+        <div class="bar"><span>YOUR_NOMINATIONS</span><span class="x"><i></i><i></i><i></i></span></div>
+        <div class="body"><ul class="queue" id="myQueue"></ul></div>
+      </div>
+    </div>
+  </div>
+
+  <h3>HALL OF PAST WEEKS</h3>
+  <div class="hall" id="hall"></div>
+  <p class="small">The featured creator and past weeks above are fictional placeholders. Swap them for real, approved nominations in js/data.js.</p>
+</section>
+
+</main>
+
+<footer>
+  <div class="ring">
+    <span class="badge a">ANIME RING ◂▸</span>
+    <span class="badge b">HTML 4.01 ✓</span>
+    <span class="badge c">800x600 OK</span>
+    <span class="badge d">CREDIT ARTISTS</span>
+  </div>
+  <p class="small">&lt;&lt; prev · <a href="#home">LATE NIGHT WEBRING</a> · random · next &gt;&gt;</p>
+  <p class="small">2AM ORBIT is a fan site. Reviews are opinions. Games and shows mentioned belong to their creators.<br>best viewed with the lights off · <span class="blinker">●</span> transmission ongoing</p>
+</footer>
+
+<div class="radio" id="radio" aria-label="Station radio">
+  <div class="bar"><span>ORBIT_FM.EXE</span><button id="rMin" aria-label="Minimize radio">_</button></div>
+  <div class="screen">
+    <div class="t"><span id="rTitle"></span></div>
+    <canvas aria-hidden="true"></canvas>
+  </div>
+  <div class="ctl">
+    <button id="rPlay">▶ PLAY</button>
+    <button id="rNext">CH ▸</button>
+    <label for="rVol" class="small" style="margin:0;color:#000">VOL</label>
+    <input type="range" id="rVol" min="0" max="100" value="60">
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script src="js/radio.js"></script>
+<script src="js/boards.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
