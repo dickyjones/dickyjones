@@ -148,14 +148,17 @@ window.ORBIT = {
   bumps: [
     "it's 2am. you should probably be asleep.\nwe're glad you're not.",
     "somewhere a crt is warming up.\nyou can hear it if you listen.",
-    "your mom called.\nshe says the dvd player is blinking 12:00 again.",
+    "your mom called.\nshe says the vcr is blinking 12:00 again.",
     "we tried to make a show about nothing.\nthen we realized that's just tuesday.",
     "remember when you had to wait\na whole week for the next episode?\nyeah. we liked that too.",
     "the signal is weak tonight.\nstay tuned anyway.",
     "if you're reading this,\nyou made it through another day.\nnice work.",
     "this bump is sponsored by\nthe snooze button.",
     "keep your ears open\nand your import discs scratch free.",
-    "be kind on the boards.\nnobody likes a cruel anonymous."
+    "be kind on the boards.\nnobody likes a cruel anonymous.",
+    "the tape you wanted is checked out.\nthe one next to it is better anyway.",
+    "it's friday night. the new release wall is empty.\ngo to aisle 2. trust us.",
+    "be kind. rewind.\nthat goes for people too."
   ],
 
   hostLines: [

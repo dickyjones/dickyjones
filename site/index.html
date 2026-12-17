@@ -6,7 +6,7 @@
 <title>2AM ORBIT</title>
 <meta name="claude:search" content="A late-90s, early-2000s style fan site broadcasting at 2am: reviews of niche Japanese games and cult anime, station news, anonymous chan-style message boards, and a Creator of the Week where people share lesser-known creators with credit and permission. It has CRT scanlines, glitch effects, black lowercase bumper cards and a lofi radio generated in the browser. Resembles a retro anime block fan page or an old-school web portal.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;900&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;900&family=Permanent+Marker&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -20,11 +20,11 @@
 <header class="top">
   <div class="hero">
     <div>
-      <span class="onair"><i></i> ON AIR · <span id="clock">02:00:00</span></span>
+      <div class="signs"><span class="onair"><i></i> ON AIR · <span id="clock">02:00:00</span></span><span class="neon">OPEN <b>'TIL 2AM</b></span></div>
       <h1 class="logo glitch" data-text="2AM ORBIT">2AM <b>ORBIT</b></h1>
-      <div class="tagline">niche japanese games · cult anime · late-night signal</div>
-      <p class="lede">A fan station for the strange stuff: Japan-only imports, forgotten PS1 discs, quiet anime nobody else watched, and the small creators who keep it all alive.</p>
-      <p><a class="btn" href="#reviews">Read the reviews</a> <a class="btn alt" href="#boards">Enter the boards</a></p>
+      <div class="tagline">video · games · anime · late-night signal</div>
+      <p class="lede">The late-night video store for the strange stuff: Japan-only imports, forgotten PS1 discs, quiet anime nobody else rented, and the small creators who keep it all alive. Lights are on, the TV in the corner is playing, nobody is at the counter but a robot.</p>
+      <p><a class="btn" href="#reviews">Browse the shelves</a> <a class="btn alt" href="#boards">Enter the boards</a></p>
     </div>
     <div class="tv" aria-label="VEKTOR, the station's robot host, DJing in 3D on an old CRT television">
       <div class="tv-screen">
@@ -44,8 +44,8 @@
 <nav class="main" aria-label="Sections">
   <div class="in">
     <a href="#home">HOME</a>
-    <a href="#reviews">REVIEWS</a>
-    <a href="#news">NEWS</a>
+    <a href="#reviews">SHELVES</a>
+    <a href="#news">CORKBOARD</a>
     <a href="#boards">BOARDS</a>
     <a href="#creator">CREATOR OF THE WEEK</a>
     <span class="tint" role="group" aria-label="Colour scheme" id="tint"></span>
@@ -62,7 +62,7 @@
       <div class="bump" id="bump" aria-live="polite"><p></p><small>[bump] tap to change</small></div>
 
       <div class="box">
-        <div class="bar"><span>FEATURED_REVIEW.EXE</span><span class="x"><i></i><i></i><i></i></span></div>
+        <div class="bar"><span>STAFF_PICK.TXT</span><span class="x"><i></i><i></i><i></i></span></div>
         <div class="body" id="featured"></div>
       </div>
 
@@ -73,6 +73,10 @@
     </div>
 
     <aside>
+      <div class="box">
+        <div class="bar"><span>YOUR_RENTALS.DAT</span><span class="x"><i></i><i></i><i></i></span></div>
+        <div class="body" id="homeRentals"></div>
+      </div>
       <div class="box">
         <div class="bar"><span>CREATOR_OF_THE_WEEK</span><span class="x"><i></i><i></i><i></i></span></div>
         <div class="body" id="homeCotw"></div>
@@ -107,23 +111,36 @@
 
 <!-- REVIEWS -->
 <section class="view" id="reviews">
-  <h2>REVIEWS</h2>
-  <p>Strange games and quiet anime, scored mostly on vibes. Each one is a real release, and each opinion is ours.</p>
-  <div class="filters" id="revFilter" role="group" aria-label="Filter reviews">
-    <button data-f="all" aria-pressed="true">ALL</button>
-    <button data-f="game" aria-pressed="false">GAMES</button>
-    <button data-f="anime" aria-pressed="false">ANIME</button>
+  <h2>THE SHELVES</h2>
+  <p>Every tape here is a real release with a review on the back of the box. Pull one off the shelf to read it, then rent it for three nights. No membership card needed.</p>
+  <div class="aisles" id="revFilter" role="group" aria-label="Choose an aisle">
+    <button data-f="all" aria-pressed="true">WHOLE STORE</button>
+    <button data-f="game" aria-pressed="false">AISLE 1 · GAMES</button>
+    <button data-f="anime" aria-pressed="false">AISLE 2 · ANIME</button>
   </div>
-  <div class="revs" id="revList"></div>
+  <div class="grid">
+    <div id="shelves"></div>
+    <aside>
+      <div class="box">
+        <div class="bar"><span>YOUR_RENTALS.DAT</span><span class="x"><i></i><i></i><i></i></span></div>
+        <div class="body" id="shelfRentals"></div>
+      </div>
+      <div class="box"><div class="bar"><span>STORE_POLICY.TXT</span><span class="x"><i></i><i></i><i></i></span></div>
+        <div class="body"><p style="margin-top:0">Rentals are three nights. Late fees are $0.00. We only ask one thing:</p><div class="rewind big">BE KIND · PLEASE REWIND</div></div></div>
+    </aside>
+  </div>
+  <dialog id="caseView" aria-labelledby="caseTitle">
+    <button class="ghost x-btn" id="caseX" aria-label="Close">✕</button>
+    <div id="caseBody"></div>
+  </dialog>
 </section>
 
 <!-- NEWS -->
 <section class="view" id="news">
-  <h2>NEWS // DISPATCHES</h2>
-  <p>Station log. New reviews, board openings, radio updates and the import shelf.</p>
+  <h2>COMMUNITY BOARD</h2>
+  <p>The corkboard by the door. Store news, new shelves, the radio, and what we're hunting for the import aisle.</p>
   <div class="grid">
-    <div class="box"><div class="bar"><span>DISPATCH_LOG.TXT</span><span class="x"><i></i><i></i><i></i></span></div>
-      <div class="body" id="newsList"></div></div>
+    <div class="cork" id="newsList"></div>
     <aside>
       <div class="bump" id="bump2"><p></p><small>[bump]</small></div>
       <div class="box"><div class="bar"><span>TIP_LINE</span><span class="x"><i></i><i></i><i></i></span></div>
@@ -169,7 +186,8 @@
     <div class="card" id="cotwCard"></div>
     <div>
       <div class="box">
-        <div class="bar"><span>NOMINATE_A_CREATOR.FRM</span><span class="x"><i></i><i></i><i></i></span></div>
+        <div class="slot" aria-hidden="true"><span>NIGHT DROP</span><i></i><small>nominations · open 24 hrs</small></div>
+        <div class="bar"><span>NIGHT_DROP.FRM</span><span class="x"><i></i><i></i><i></i></span></div>
         <form class="body" id="subForm" autocomplete="off">
           <label for="sHandle">Creator's name or handle *</label>
           <input id="sHandle" maxlength="60" required>
@@ -185,7 +203,7 @@
           <input id="sBy" maxlength="40" placeholder="Anonymous">
           <label class="check" for="sCredit"><input type="checkbox" id="sCredit" required> I've credited the creator by name and linked their own page, not a repost.</label>
           <label class="check" for="sPerm"><input type="checkbox" id="sPerm" required> I have the creator's permission to feature them, or I am the creator.</label>
-          <p style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="submit" class="alt">SUBMIT NOMINATION</button><span class="status" id="sStatus" aria-live="polite"></span></p>
+          <p style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="submit" class="alt">DROP IT IN THE SLOT</button><span class="status" id="sStatus" aria-live="polite"></span></p>
           <p class="small">Every nomination goes into a moderation queue first. No permission, no feature. Stolen or uncredited work gets removed.</p>
         </form>
       </div>
@@ -203,6 +221,7 @@
 
 </main>
 
+<div class="carpet" aria-hidden="true"></div>
 <footer>
   <div class="ring">
     <span class="badge a">ANIME RING ◂▸</span>
@@ -210,6 +229,8 @@
     <span class="badge c">800x600 OK</span>
     <span class="badge d">CREDIT ARTISTS</span>
   </div>
+  <div class="rewind big">PLEASE BE KIND · REWIND</div>
+  <p class="small">store hours 7pm to 2am · night drop always open</p>
   <p class="small">&lt;&lt; prev · <a href="#home">LATE NIGHT WEBRING</a> · random · next &gt;&gt;</p>
   <p class="small">2AM ORBIT is a fan site. Reviews are opinions. Games and shows mentioned belong to their creators.<br>best viewed with the lights off · <span class="blinker">●</span> transmission ongoing</p>
 </footer>
@@ -232,6 +253,7 @@
 <script src="js/palette.js"></script>
 <script src="js/app.js"></script>
 <script src="js/radio.js"></script>
+<script src="js/store.js"></script>
 <script src="js/boards.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/dj.js"></script>

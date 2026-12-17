@@ -75,36 +75,13 @@
   // shared scanline pattern for the covers
   document.body.insertAdjacentHTML("beforeend", `<svg width="0" height="0" style="position:absolute"><defs><pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="2" fill="#000" opacity=".18"/></pattern></defs></svg>`);
 
-  function revCard(r) {
-    return `<article class="rev">
-      <div class="art">${art(r)}<span class="score">${esc(r.score)}</span></div>
-      <div class="meta">
-        <h3>${esc(r.title)}</h3>
-        <div class="small">${esc(r.sub)}</div>
-        <div class="wada" title="Cover colours from Sanzo Wada's Dictionary of Color Combinations">${r.c.map(h => `<i style="background:${esc(h)}"></i>`).join("")} Wada No.${esc(r.wada)}</div>
-        <p class="verdict">${esc(r.verdict)}</p>
-        <div>${r.tags.map((t, i) => `<span class="tag${i % 3 === 1 ? " m" : i % 3 === 2 ? " y" : ""}">${esc(t)}</span>`).join("")}</div>
-        <details><summary>READ FULL REVIEW ▸</summary>${r.body.map(p => `<p>${esc(p)}</p>`).join("")}</details>
-      </div>
-    </article>`;
-  }
-  let filter = "all";
-  function renderReviews() {
-    $("revList").innerHTML = O.reviews.filter(r => filter === "all" || r.kind === filter).map(revCard).join("");
-    document.querySelectorAll("#revFilter button").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === filter));
-  }
-  $("revFilter").addEventListener("click", e => { const f = e.target.closest("button")?.dataset.f; if (f) { filter = f; renderReviews(); glitch(); } });
-  renderReviews();
-
-  // featured review rotates daily
-  const day = Math.floor(Date.now() / 864e5);
-  const fr = O.reviews[day % O.reviews.length];
-  $("featured").innerHTML = `<div class="revs" style="grid-template-columns:minmax(0,1fr)">${revCard(fr)}</div>`;
+  window.orbitArt = art; // used by store.js for tape covers
 
   // ---------- news ----------
   const fmt = s => { const [y, m, d] = s.split("-"); return `${m}.${d}.${y}`; };
   const newsItem = n => `<div class="news-item"><time datetime="${esc(n.date)}">${fmt(n.date)}</time> <span class="tag y">${esc(n.tag)}</span><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p></div>`;
-  $("newsList").innerHTML = O.news.map(newsItem).join("");
+  const flyer = (n, i) => `<article class="flyer f${i % 4}" style="--tilt:${[-2.5, 1.8, -1, 2.6, -1.8, 1.2][i % 6]}deg"><i class="pin"></i><time datetime="${esc(n.date)}">${fmt(n.date)}</time> <span class="tag y">${esc(n.tag)}</span><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p></article>`;
+  $("newsList").innerHTML = O.news.map(flyer).join("");
   $("homeNews").innerHTML = O.news.slice(0, 3).map(newsItem).join("") + `<a href="#news">all dispatches ▸</a>`;
 
   // ---------- home sidebar ----------
