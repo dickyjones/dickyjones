@@ -10,7 +10,7 @@
   ];
   const mtof = m => 440 * 2 ** ((m - 69) / 12);
 
-  let ctx, master, filt, analyser, crackle, timer, st = 0, step = 0, bar = 0, next = 0, on = false;
+  let t0 = 0, ctx, master, filt, analyser, crackle, timer, st = 0, step = 0, bar = 0, next = 0, on = false;
   let noiseBuf;
 
   function boot() {
@@ -121,7 +121,7 @@
     try {
       if (!ctx) boot();
       await ctx.resume();
-      on = true; next = ctx.currentTime + 0.05; step = 0;
+      on = true; next = ctx.currentTime + 0.05; t0 = next; step = 0;
       clearInterval(timer); timer = setInterval(schedule, 60);
       playBtn.textContent = "❚❚ PAUSE";
       el.classList.add("live");
@@ -136,7 +136,8 @@
   }
   playBtn.addEventListener("click", () => (on ? stop() : play()));
   el.querySelector("#rNext").addEventListener("click", () => {
-    st = (st + 1) % STATIONS.length; bar = 0; label();
+    st = (st + 1) % STATIONS.length; bar = 0; step = 0; label();
+    if (ctx) { next = ctx.currentTime + 0.05; t0 = next; }
     if (!on) play();
   });
   vol.addEventListener("input", () => { if (master) master.gain.value = vol.value / 100; });
@@ -159,6 +160,15 @@
     }
     requestAnimationFrame(draw);
   })();
+
+  // read by the 3D DJ so it dances in time
+  const lv = new Uint8Array(64);
+  window.orbitRadio = {
+    on: () => on,
+    bpm: () => STATIONS[st].bpm,
+    beat: () => Math.max(0, (ctx.currentTime - t0) * STATIONS[st].bpm / 60),
+    level: () => { analyser.getByteFrequencyData(lv); let s = 0; for (let i = 1; i < 20; i++) s += lv[i]; return Math.min(1, s / 19 / 180); }
+  };
 
   // a filter sweep you can trigger from the page (used by glitch effects)
   window.orbitRadioWarble = () => {

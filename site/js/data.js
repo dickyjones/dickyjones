@@ -2,10 +2,33 @@
 // Reviews are the station's own opinions. News items are station dispatches.
 window.ORBIT = {
 
+  // Palettes taken from Sanzo Wada's "A Dictionary of Color Combinations"
+  // (配色総鑑, Haishoku Soukan, 1930s; reissued by Seigensha). Hex values from
+  // the open digitization at github.com/mattdesl/dictionary-of-colour-combinations.
+  // "from" lists the book's colours for that combination; the other values are
+  // darker or lighter mixes of them so text stays readable.
+  palettes: [
+    { id: "broadcast", name: "Broadcast", combo: 295,
+      from: [["Dull Violet Black", "#1e0e3f"], ["Blue", "#006eb8"], ["Yellow", "#fff200"], ["Cream Yellow", "#fdbf68"]],
+      v: { void: "#12082a", panel: "#1e0e3f", line: "#3a2d6b", pri: "#fff200", onPri: "#1e0e3f", sec: "#006eb8", onSec: "#ffffff", hi: "#fdbf68", ink: "#fdf3d8", dim: "#a99cc8" } },
+    { id: "latenight", name: "Late Show", combo: 232,
+      from: [["Deep Indigo", "#051230"], ["Carmine", "#cc1236"], ["Pinkish Cinnamon", "#eeb480"]],
+      v: { void: "#030b1f", panel: "#0c1d45", line: "#23366a", pri: "#eeb480", onPri: "#051230", sec: "#cc1236", onSec: "#ffffff", hi: "#ffd9b8", ink: "#fbeee2", dim: "#9aa6c6" } },
+    { id: "arcade", name: "Cotinga Night", combo: 253,
+      from: [["Cotinga Purple", "#501345"], ["Slate Color", "#34454c"], ["Apricot Orange", "#f68c50"], ["Lemon Yellow", "#f8ed43"]],
+      v: { void: "#1f0719", panel: "#34454c", line: "#4d6670", pri: "#f8ed43", onPri: "#501345", sec: "#f68c50", onSec: "#1f0719", hi: "#fbd2b4", ink: "#fff6e8", dim: "#b39aa8" } },
+    { id: "phosphor", name: "Phosphor", combo: 340,
+      from: [["Black", "#111314"], ["Sea Green", "#00b49b"], ["Peach Red", "#f15a30"], ["Neutral Gray", "#b6bfc1"]],
+      v: { void: "#0b0d0e", panel: "#1b2022", line: "#34413f", pri: "#00b49b", onPri: "#111314", sec: "#f15a30", onSec: "#111314", hi: "#b6bfc1", ink: "#e6ece9", dim: "#8a9496" } },
+    { id: "venice", name: "Venice Tape", combo: 189,
+      from: [["Deep Slate Olive", "#253122"], ["Venice Green", "#62c6bf"], ["Lemon Yellow", "#f8ed43"]],
+      v: { void: "#141b12", panel: "#253122", line: "#3e5238", pri: "#62c6bf", onPri: "#141b12", sec: "#f8ed43", onSec: "#253122", hi: "#c9eeea", ink: "#eef3e4", dim: "#9aab95" } }
+  ],
+
   reviews: [
     {
       kind: "game", title: "Mizzurna Falls", sub: "PlayStation · 1998 · Human Entertainment · Japan only",
-      score: "9.0", motif: "snow", c: ["#0d2a4a", "#e8f4ff", "#ff2e88"],
+      score: "9.0", motif: "snow", wada: 190, c: ["#111314", "#ebd3a2", "#d96629"],
       verdict: "A whole snowed-in town that keeps its own schedule, years before that was normal.",
       body: [
         "You play a high-school kid in a small Colorado mountain town after a classmate goes missing. The townsfolk walk their own routes on their own clocks, and if you are not standing in the diner at the right hour you miss the conversation for good.",
@@ -14,7 +37,7 @@ window.ORBIT = {
     },
     {
       kind: "game", title: "moon: Remix RPG Adventure", sub: "PlayStation · 1997 · Love-de-Lic",
-      score: "9.5", motif: "moon", c: ["#1b0f3a", "#ffe14a", "#19e6d0"],
+      score: "9.5", motif: "moon", wada: 295, c: ["#1e0e3f", "#fff200", "#006eb8"],
       verdict: "The anti-RPG. You follow a hero around and clean up the mess he leaves.",
       body: [
         "A kid gets pulled into the RPG he was playing, only he's not the hero. The hero is a sword-swinging menace who murders every cute monster he meets. Your job is to release their souls and help the townspeople, and you level up on love instead of experience points.",
@@ -23,7 +46,7 @@ window.ORBIT = {
     },
     {
       kind: "game", title: "LSD: Dream Emulator", sub: "PlayStation · 1998 · Asmik Ace",
-      score: "8.0", motif: "spiral", c: ["#2a0030", "#7dff6a", "#ff7a00"],
+      score: "8.0", motif: "spiral", wada: 253, c: ["#501345", "#f8ed43", "#f68c50"],
       verdict: "Not really a game. A dream diary you can walk into, and it remembers you.",
       body: [
         "Built from an artist's ten-year dream journal. You walk, you touch a wall, you are somewhere else. The game quietly charts whether your dreams are getting upper or downer, static or dynamic.",
@@ -32,7 +55,7 @@ window.ORBIT = {
     },
     {
       kind: "game", title: "Incredible Crisis", sub: "PlayStation · 1999 · Polygon Magic",
-      score: "8.5", motif: "burst", c: ["#3a0a00", "#ffe14a", "#19e6d0"],
+      score: "8.5", motif: "burst", wada: 298, c: ["#111314", "#f8ed43", "#f15a30"],
       verdict: "One family's terrible day, told through a pile of minigames.",
       body: [
         "A salaryman, his wife, their daughter and grandma each have the worst afternoon in the city's history. Boulders, ambulance trolleys, a rhythm-based massage and a ferris wheel that has gone rogue.",
@@ -41,7 +64,7 @@ window.ORBIT = {
     },
     {
       kind: "game", title: "Gitaroo Man", sub: "PlayStation 2 · 2001 · iNiS / Koei",
-      score: "9.0", motif: "wave", c: ["#00203a", "#ff2e88", "#ffe14a"],
+      score: "9.0", motif: "wave", wada: 232, c: ["#051230", "#eeb480", "#cc1236"],
       verdict: "A rhythm game with real feelings and a space-shark boss fight.",
       body: [
         "U-1 is a nobody kid with a talking dog. Then a living guitar makes him the last of a warrior bloodline. Each stage is a duel against a different band, and every one of them has its own genre.",
@@ -50,7 +73,7 @@ window.ORBIT = {
     },
     {
       kind: "game", title: "Mister Mosquito", sub: "PlayStation 2 · 2001 · Zoom",
-      score: "7.5", motif: "grid", c: ["#0a2a10", "#7dff6a", "#ff2e88"],
+      score: "7.5", motif: "grid", wada: 189, c: ["#253122", "#62c6bf", "#f8ed43"],
       verdict: "You are a mosquito. You must drink a family's blood before summer ends.",
       body: [
         "One house, one family, one very small protagonist. Find a weak spot, stab in slowly, drain carefully. If you go too fast they notice, and the swatting starts.",
@@ -59,7 +82,7 @@ window.ORBIT = {
     },
     {
       kind: "anime", title: "Haibane Renmei", sub: "TV · 2002 · 13 episodes · Yoshitoshi ABe",
-      score: "9.5", motif: "halo", c: ["#2a2418", "#fff3d1", "#7f9aa3"],
+      score: "9.5", motif: "halo", wada: 229, c: ["#253122", "#f3a257", "#b6bfc1"],
       verdict: "A quiet story about grief, set in a walled town of small kindnesses.",
       body: [
         "Rakka wakes up inside a giant cocoon with no memory, grows a pair of ash-grey wings, and gets a halo. The town has rules nobody explains, and nobody is allowed to leave through the wall.",
@@ -68,7 +91,7 @@ window.ORBIT = {
     },
     {
       kind: "anime", title: "Boogiepop Phantom", sub: "TV · 2000 · 12 episodes · Madhouse",
-      score: "8.0", motif: "pillar", c: ["#141414", "#c9c9a0", "#ff2e88"],
+      score: "8.0", motif: "pillar", wada: 288, c: ["#111314", "#f99d1b", "#7a4456"],
       verdict: "Sepia horror told out of order, with a column of light over the city.",
       body: [
         "A month after a pillar of light shoots up from the city, kids start disappearing. Each episode follows somebody else, and the timeline only comes together at the end.",
@@ -77,7 +100,7 @@ window.ORBIT = {
     },
     {
       kind: "anime", title: "Kino's Journey", sub: "TV · 2003 · 13 episodes · A.C.G.T",
-      score: "9.0", motif: "road", c: ["#17331f", "#e8e2c0", "#ff7a00"],
+      score: "9.0", motif: "road", wada: 149, c: ["#112f2c", "#d6b43e", "#f37420"],
       verdict: "A traveler and a talking motorrad, three days in every country, no more.",
       body: [
         "Every episode is a new country with its own strange logic. A land where people read minds. A land that moves. A land that votes on everything.",
@@ -86,7 +109,7 @@ window.ORBIT = {
     },
     {
       kind: "anime", title: "Texhnolyze", sub: "TV · 2003 · 22 episodes · Madhouse",
-      score: "8.5", motif: "rain", c: ["#0a0f12", "#5c8a7a", "#ff2e88"],
+      score: "8.5", motif: "rain", wada: 340, c: ["#111314", "#00b49b", "#f15a30"],
       verdict: "The bleakest thing on this list. Almost no dialogue at the start, and then a city falls apart.",
       body: [
         "An underground city run by gangs, where people swap lost limbs for machine parts. The first episode barely speaks. Plenty of viewers bail. Stay.",
@@ -95,7 +118,7 @@ window.ORBIT = {
     },
     {
       kind: "anime", title: "Mind Game", sub: "Film · 2004 · Masaaki Yuasa · Studio 4°C",
-      score: "10", motif: "burst", c: ["#3a0030", "#ffe14a", "#7dff6a"],
+      score: "10", motif: "burst", wada: 265, c: ["#1e0e3f", "#ffdd00", "#d46d7a"],
       verdict: "The most alive anime ever made. Watch it before you watch anything else on here.",
       body: [
         "A loser gets shot by a yakuza, argues with God, runs back to life, and ends up living inside a whale. Every scene changes art style, sometimes mid-line.",
@@ -104,7 +127,7 @@ window.ORBIT = {
     },
     {
       kind: "anime", title: "Serial Experiments Lain", sub: "TV · 1998 · 13 episodes · Triangle Staff",
-      score: "9.0", motif: "wires", c: ["#0a0a14", "#d9f7f2", "#ff2e88"],
+      score: "9.0", motif: "wires", wada: 307, c: ["#501345", "#b5b1d8", "#cc1236"],
       verdict: "Predicted the internet's mood twenty years early. The power lines still hum.",
       body: [
         "A shy girl gets a new computer after a classmate's suicide email arrives. Then the Wired starts bleeding into the real world.",

@@ -28,11 +28,6 @@
   $("hits").textContent = String(hits).padStart(6, "0");
 
   // ---------- host monitor ----------
-  const stars = $("stars");
-  stars.innerHTML = Array.from({ length: 50 }, () =>
-    `<circle cx="${(Math.random() * 320).toFixed(1)}" cy="${(Math.random() * 120).toFixed(1)}" r="${(Math.random() * 1.2 + .2).toFixed(2)}" opacity="${(Math.random() * .8 + .2).toFixed(2)}"/>`).join("");
-  $("lights").innerHTML = Array.from({ length: 14 }, (_, i) =>
-    `<rect class="lt" x="${18 + i * 21}" y="${200 + (i % 3) * 10}" width="8" height="4" fill="${["#19e6d0", "#ff2e88", "#ffe14a", "#7dff6a"][i % 4]}"/>`).join("");
   let line = 0;
   function speak() {
     const text = O.hostLines[line++ % O.hostLines.length];
@@ -44,12 +39,6 @@
     }, reduce ? 0 : 34);
   }
   speak(); setInterval(speak, 7000);
-  setInterval(() => {
-    document.querySelectorAll(".lt").forEach(l => (l.style.opacity = Math.random() > .4 ? 1 : .15));
-    document.querySelectorAll("#bot .eq").forEach(l => (l.style.opacity = Math.random() > .3 ? 1 : .2));
-    const blink = Math.random() < .12;
-    for (const e of ["eyeL", "eyeR"]) $(e).setAttribute("height", blink ? 1 : 8);
-  }, 300);
 
   // ---------- bumps ----------
   let bi = Math.floor(Math.random() * O.bumps.length);
@@ -67,7 +56,7 @@
     let g = "";
     const rnd = (a, b) => a + Math.random() * (b - a);
     switch (r.motif) {
-      case "snow": g = `<rect y="70" width="320" height="110" fill="${fg}" opacity=".15"/><path d="M0 120 L60 70 L110 110 L170 50 L230 105 L320 60 L320 180 L0 180Z" fill="#000" opacity=".6"/>` + Array.from({ length: 60 }, () => `<circle cx="${rnd(0, 320)}" cy="${rnd(0, 180)}" r="${rnd(.5, 2)}" fill="${fg}"/>`).join(""); break;
+      case "snow": g = `<rect y="70" width="320" height="110" fill="${fg}" opacity=".15"/><path d="M0 120 L60 70 L110 110 L170 50 L230 105 L320 60 L320 180 L0 180Z" fill="${ac}" opacity=".55"/>` + Array.from({ length: 60 }, () => `<circle cx="${rnd(0, 320)}" cy="${rnd(0, 180)}" r="${rnd(.5, 2)}" fill="${fg}"/>`).join(""); break;
       case "moon": g = `<circle cx="210" cy="70" r="46" fill="${fg}"/><circle cx="228" cy="58" r="44" fill="${bg}"/><path d="M0 150 Q80 120 160 150 T320 150 V180 H0Z" fill="${ac}" opacity=".5"/>`; break;
       case "spiral": g = Array.from({ length: 12 }, (_, i) => `<circle cx="160" cy="90" r="${8 + i * 12}" fill="none" stroke="${i % 2 ? fg : ac}" stroke-width="5" stroke-dasharray="${20 + i * 6} 14" transform="rotate(${i * 17} 160 90)"/>`).join(""); break;
       case "burst": g = Array.from({ length: 18 }, (_, i) => `<path d="M160 90 L${160 + 260 * Math.cos(i / 18 * 6.283)} ${90 + 260 * Math.sin(i / 18 * 6.283)} L${160 + 260 * Math.cos((i + .5) / 18 * 6.283)} ${90 + 260 * Math.sin((i + .5) / 18 * 6.283)}Z" fill="${i % 2 ? fg : ac}" opacity=".8"/>`).join("") + `<circle cx="160" cy="90" r="26" fill="${bg}"/>`; break;
@@ -92,6 +81,7 @@
       <div class="meta">
         <h3>${esc(r.title)}</h3>
         <div class="small">${esc(r.sub)}</div>
+        <div class="wada" title="Cover colours from Sanzo Wada's Dictionary of Color Combinations">${r.c.map(h => `<i style="background:${esc(h)}"></i>`).join("")} Wada No.${esc(r.wada)}</div>
         <p class="verdict">${esc(r.verdict)}</p>
         <div>${r.tags.map((t, i) => `<span class="tag${i % 3 === 1 ? " m" : i % 3 === 2 ? " y" : ""}">${esc(t)}</span>`).join("")}</div>
         <details><summary>READ FULL REVIEW ▸</summary>${r.body.map(p => `<p>${esc(p)}</p>`).join("")}</details>
@@ -174,6 +164,7 @@
   });
 
   // ---------- effects ----------
+  window.orbitGlitch = () => glitch();
   function glitch() {
     if (reduce) return;
     document.body.classList.remove("tearing"); void document.body.offsetWidth;
@@ -183,18 +174,12 @@
   if (!reduce) {
     setInterval(() => { if (Math.random() < .35) glitch(); }, 6000);
 
-    // VHS noise
-    const cv = $("noise"), g = cv.getContext("2d");
-    cv.width = 160; cv.height = 90;
-    const img = g.createImageData(160, 90);
-    let f = 0;
-    (function noise() {
-      if (f++ % 3 === 0) {
-        for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
-        g.putImageData(img, 0, 0);
-      }
-      requestAnimationFrame(noise);
-    })();
+    // VHS grain: one tile of noise, jittered around by CSS
+    const nc = document.createElement("canvas"); nc.width = nc.height = 180;
+    const ng = nc.getContext("2d"), img = ng.createImageData(180, 180);
+    for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+    ng.putImageData(img, 0, 0);
+    $("noise").style.backgroundImage = `url(${nc.toDataURL()})`;
 
     // cursor trail
     const trail = $("trail");
