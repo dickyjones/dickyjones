@@ -1,11 +1,11 @@
 // 2AM ORBIT radio: lofi beats generated live with Web Audio. No audio files.
 {
   const STATIONS = [
-    { name: "rain on the platform", bpm: 74, key: 53, // F
+    { name: "Rain on the platform", bpm: 74, key: 53, // F
       prog: [[0,4,7,11,14],[-1,2,5,9,12],[-3,0,4,7,10],[-5,-1,2,5,9]] },
-    { name: "convenience store, 3am", bpm: 82, key: 50, // D
+    { name: "Convenience store, 3am", bpm: 82, key: 50, // D
       prog: [[0,3,7,10,14],[5,8,12,15,19],[-2,2,5,9,12],[3,7,10,14,17]] },
-    { name: "orbit drift", bpm: 68, key: 48, // C
+    { name: "Orbit drift", bpm: 68, key: 48, // C
       prog: [[0,4,7,11,16],[9,12,16,19,23],[5,9,12,16,19],[7,11,14,17,21]] }
   ];
   const mtof = m => 440 * 2 ** ((m - 69) / 12);
@@ -112,10 +112,13 @@
 
   function label() {
     const s = STATIONS[st];
-    title.textContent = `CH ${st + 1} ▸ ${s.name} ▸ ${s.bpm} bpm ▸ 2AM ORBIT FM`;
+    title.textContent = s.name;
   }
   label();
-  if (matchMedia("(max-width: 600px)").matches) { el.classList.add("min"); el.querySelector("#rMin").textContent = "□"; }
+  const fold = m => { el.classList.toggle("min", m); const b = el.querySelector("#rMin"); b.textContent = m ? "+" : "−"; b.setAttribute("aria-label", m ? "Unfold the radio" : "Fold the radio away"); };
+  const small = matchMedia("(max-width: 1000px)");
+  const place = () => fold(small.matches || !["", "#home"].includes(location.hash)); // open on the counter, folded elsewhere
+  place(); addEventListener("hashchange", () => place());
 
   async function play() {
     try {
@@ -123,16 +126,17 @@
       await ctx.resume();
       on = true; next = ctx.currentTime + 0.05; t0 = next; step = 0;
       clearInterval(timer); timer = setInterval(schedule, 60);
-      playBtn.textContent = "❚❚ PAUSE";
-      el.classList.add("live");
+      playBtn.textContent = "Stop";
+      el.classList.add("live"); document.body.classList.add("playing");
     } catch (e) {
-      title.textContent = "AUDIO BLOCKED BY YOUR BROWSER";
+      title.textContent = "Your browser blocked audio";
     }
   }
   function stop() {
     on = false; clearInterval(timer);
     if (ctx) ctx.suspend();
-    playBtn.textContent = "▶ PLAY";
+    playBtn.textContent = "Play";
+    el.classList.remove("live"); document.body.classList.remove("playing");
   }
   playBtn.addEventListener("click", () => (on ? stop() : play()));
   el.querySelector("#rNext").addEventListener("click", () => {
@@ -141,21 +145,18 @@
     if (!on) play();
   });
   vol.addEventListener("input", () => { if (master) master.gain.value = vol.value / 100; });
-  el.querySelector("#rMin").addEventListener("click", e => {
-    el.classList.toggle("min");
-    e.currentTarget.textContent = el.classList.contains("min") ? "□" : "_";
-  });
+  el.querySelector("#rMin").addEventListener("click", () => fold(!el.classList.contains("min")));
 
   const data = new Uint8Array(64);
   (function draw() {
     const w = cv.width = cv.clientWidth, h = cv.height = cv.clientHeight;
-    g2.fillStyle = "#000"; g2.fillRect(0, 0, w, h);
+    g2.fillStyle = "#17171a"; g2.fillRect(0, 0, w, h);
     if (analyser && on) analyser.getByteFrequencyData(data); else data.fill(0);
-    const n = 24, bw = w / n;
+    const n = 14, bw = w / n;
     for (let i = 0; i < n; i++) {
       const v = (data[i + 2] || 0) / 255;
       const bh = Math.max(2, v * h);
-      g2.fillStyle = i % 3 ? "#7dff6a" : "#19e6d0";
+      g2.fillStyle = window.orbitPalette?.pri || "#fff";
       g2.fillRect(i * bw + 1, h - bh, bw - 2, bh);
     }
     requestAnimationFrame(draw);

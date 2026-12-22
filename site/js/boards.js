@@ -18,19 +18,19 @@
   function watch() {
     if (unsub) { try { unsub(); } catch {} unsub = null; }
     if (db) {
-      const t = setTimeout(() => setStatus("the signal is slow. still trying…"), 10000);
+      const t = setTimeout(() => setStatus("Still connecting to the shared board."), 10000);
       try {
         unsub = db.collection("posts").where("board", "==", board).onSnapshot(snap => {
           clearTimeout(t);
           posts = snap.docs.map(d => d.data()).filter(p => p && p.no);
-          setStatus("live · shared with everyone on the station");
+          setStatus("Live. Everyone who can open this page sees these posts.");
           render();
-        }, err => { clearTimeout(t); setStatus("couldn't reach the shared board, showing posts saved on this device"); db = null; watch(); });
+        }, err => { clearTimeout(t); setStatus("Couldn't reach the shared board. Showing posts saved on this device."); db = null; watch(); });
         return;
       } catch (e) { clearTimeout(t); db = null; }
     }
     posts = local.all().filter(p => p.board === board);
-    setStatus("offline mode · posts are saved on this device only");
+    setStatus("Posts are saved on this device only.");
     render();
   }
 
@@ -63,7 +63,7 @@
       <div class="hd">
         ${p.sub ? `<span class="sub">${esc(p.sub)}</span>` : ""}
         <span class="nm">${esc(p.name || "Anonymous")}</span>${p.trip ? `<span class="trip">${esc(p.trip)}</span>` : ""}
-        <span class="small">${example ? "station example" : esc(when(p.ts))}</span>
+        <span class="small">${example ? "example" : esc(when(p.ts))}</span>
         <span class="no" data-reply="${example ? "" : esc(p.thread || p.no)}" data-no="${esc(p.no)}">No.${esc(p.no)}</span>
       </div>
       <div class="bq">${body(p.text)}</div>
@@ -75,7 +75,7 @@
     const b = O.boards.find(x => x.id === board);
     $("bName").textContent = b.name;
     $("bDesc").textContent = b.desc;
-    $("bRules").textContent = "rules: " + b.rules;
+    $("bRules").textContent = b.rules;
     document.querySelectorAll("#boardTabs button").forEach(x => x.setAttribute("aria-pressed", x.dataset.b === board));
 
     const ops = posts.filter(p => !p.thread);
@@ -84,7 +84,7 @@
     ops.sort((a, z) => bump(z) - bump(a));
 
     $("formTitle").textContent = replyTo ? `Reply to thread No.${replyTo}` : "Start a new thread";
-    $("pSub").parentElement.style.display = replyTo ? "none" : "";
+    $("subRow").style.display = replyTo ? "none" : "";
     $("cancelReply").style.display = replyTo ? "" : "none";
     $("backIdx").style.display = openThread ? "" : "none";
 
@@ -93,7 +93,7 @@
       $("threads").innerHTML = `<div class="catalog">${ops.map(op => {
         const r = kids(op.no);
         return `<button class="cat" data-open="${op.no}">
-          <span class="cat-r">R: ${r.length}</span>
+          <span class="small">${r.length} repl${r.length === 1 ? "y" : "ies"}</span>
           <b>${esc(op.sub || "(no subject)")}</b>
           <span class="cat-t">${esc(op.text.slice(0, 140))}${op.text.length > 140 ? "…" : ""}</span>
           <span class="small">${esc(when(bump(op)))}</span></button>`;
@@ -109,13 +109,13 @@
       html += `<div class="thread">${postHTML(op, true)}
         ${hidden ? `<div class="omitted">${hidden} repl${hidden === 1 ? "y" : "ies"} omitted. <a href="#boards" data-open="${op.no}">Open thread</a></div>` : ""}
         <div class="replies">${shown.map(k => postHTML(k)).join("<br>")}</div>
-        <button class="replybtn" data-reply="${op.no}">[Reply]</button>
-        ${!openThread ? `<button class="replybtn" data-open="${op.no}">[Open]</button>` : ""}
+        <button class="replybtn" data-reply="${op.no}">Reply</button>
+        ${!openThread ? `<button class="replybtn" data-open="${op.no}">Open thread</button>` : ""}
       </div>`;
     }
     if (!ops.length) {
       const seeds = O.seedThreads[board] || [];
-      html = `<p class="small">Nobody has posted here yet. These station examples show how a thread works. Start a real one above.</p>` +
+      html = `<p class="small">Nobody has posted here yet. These are examples so you can see how a thread looks.</p>` +
         seeds.map((s, i) => {
           const op = { no: "ex" + (i * 10 + 1), sub: s.sub, name: s.name, trip: s.trip, text: s.text };
           return `<div class="thread">${postHTML(op, true, true)}<div class="replies">${s.replies.map((t, j) => postHTML({ no: "ex" + (i * 10 + j + 2), text: t }, false, true)).join("<br>")}</div></div>`;
@@ -147,8 +147,8 @@
 
   $("threads").addEventListener("click", e => {
     const t = e.target;
-    if (!t.dataset.open && t.closest(".cat")) { openThread = +t.closest(".cat").dataset.open; replyTo = openThread; render(); $("boards").scrollIntoView(); return; }
-    if (t.dataset.open) { e.preventDefault(); openThread = +t.dataset.open; replyTo = openThread; render(); $("boards").scrollIntoView(); return; }
+    if (!t.dataset.open && t.closest(".cat")) { openThread = +t.closest(".cat").dataset.open; replyTo = openThread; render(); $("v-boards").scrollIntoView(); return; }
+    if (t.dataset.open) { e.preventDefault(); openThread = +t.dataset.open; replyTo = openThread; render(); $("v-boards").scrollIntoView(); return; }
     if (t.dataset.reply) {
       replyTo = +t.dataset.reply; render();
       const ta = $("pText");
@@ -158,7 +158,7 @@
     }
     if (t.dataset.q) {
       const el = $("p" + t.dataset.q);
-      if (el) { el.scrollIntoView({ block: "center" }); el.style.outline = "2px solid #ffe14a"; setTimeout(() => (el.style.outline = ""), 1400); }
+      if (el) { el.scrollIntoView({ block: "center" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1400); }
     }
   });
   $("bMode").addEventListener("click", e => { const m = e.target.closest("button")?.dataset.m; if (m) { mode = m; openThread = 0; replyTo = 0; render(); } });
@@ -169,10 +169,10 @@
     e.preventDefault();
     const text = $("pText").value.trim();
     const sub = $("pSub").value.trim().slice(0, 80);
-    if (!text) { setStatus("a post needs words."); return; }
-    if (!replyTo && !sub && text.length < 6) { setStatus("give your thread a subject or a little more text."); return; }
+    if (!text) { setStatus("Write something first."); return; }
+    if (!replyTo && !sub && text.length < 6) { setStatus("Add a subject or a few more words."); return; }
     const wait = 15 - Math.floor((Date.now() - lastPost) / 1000);
-    if (wait > 0) { setStatus(`flood control: wait ${wait}s.`); return; }
+    if (wait > 0) { setStatus(`You can post again in ${wait} seconds.`); return; }
     const who = await trip($("pName").value.slice(0, 60));
     const p = {
       no: Math.floor(Date.now() / 100) % 100000000 + Math.floor(Math.random() * 9),
@@ -187,10 +187,10 @@
       lastPost = Date.now();
       $("pText").value = ""; $("pSub").value = "";
       if (!replyTo) { openThread = 0; }
-      setStatus("posted. No." + p.no);
+      setStatus("Posted as No." + p.no);
       window.orbitRadioWarble?.();
     } catch (err) {
-      setStatus("the post didn't go through. you may need edit access to this page to post.");
+      setStatus("That didn't post. You may need edit access to this page.");
     } finally { $("pPost").disabled = false; }
   });
 

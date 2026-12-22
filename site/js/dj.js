@@ -1,24 +1,21 @@
-// VEKTOR, the station's robot DJ, in 3D. Toon-shaded, looping a 16-beat routine,
-// and rendered through a CRT shader (barrel curve, scanlines, colour fringing).
-// Syncs to ORBIT FM's tempo while the radio plays.
+// The shop interior, in 3D: Vektor DJs at the counter in front of shelves stocked with
+// the review covers. Toon-shaded, looping a 16-beat routine, drawn through a CRT shader
+// (curved glass, scanlines, colour fringing). Follows the shop radio's tempo while it plays.
+// Boxes on the shelves can be clicked to open their review.
 {
   const cv = document.getElementById("dj");
   const fail = msg => { cv.replaceWith(Object.assign(document.createElement("div"), { className: "nosignal", textContent: msg })); };
-  if (!window.THREE) { fail("NO SIGNAL"); } else {
+  if (!window.THREE) { fail("The shop camera needs WebGL, and this browser has it turned off. Everything else works."); } else {
   try {
   const T = THREE;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const renderer = new T.WebGLRenderer({ canvas: cv, antialias: false, alpha: false });
   renderer.setPixelRatio(1);
 
-  // low-res buffer = chunky broadcast pixels, then the CRT pass stretches it
-  const LW = 360, LH = 270;
-  const rt = new T.WebGLRenderTarget(LW, LH, { minFilter: T.LinearFilter, magFilter: T.LinearFilter });
-
+  // drawn small, then stretched by the CRT pass
+  const rt = new T.WebGLRenderTarget(16, 16, { minFilter: T.LinearFilter, magFilter: T.LinearFilter });
   const scene = new T.Scene();
-  const cam = new T.PerspectiveCamera(33, 4 / 3, 0.1, 100);
-  cam.position.set(0, 2.5, 5.9);
-  cam.lookAt(0, 1.45, 0);
+  const cam = new T.PerspectiveCamera(30, 2, 0.1, 100);
 
   // ---------- toon materials ----------
   const grad = new T.DataTexture(new Uint8Array([70, 70, 70, 255, 150, 150, 150, 255, 255, 255, 255, 255]), 3, 1, T.RGBAFormat);
@@ -43,49 +40,88 @@
   const sph = (r, s = 20) => new T.SphereGeometry(r, s, s * 0.75);
 
   // ---------- lights ----------
-  scene.add(new T.AmbientLight(0xffffff, 0.35));
-  const key = new T.DirectionalLight(0xffffff, 0.9); key.position.set(3, 5, 4); scene.add(key);
-  const rimA = new T.PointLight(0xfff200, 1.4, 12); rimA.position.set(-3, 3, -1); scene.add(rimA);
-  const rimB = new T.PointLight(0x006eb8, 1.6, 12); rimB.position.set(3, 2.5, -1); scene.add(rimB);
+  scene.add(new T.AmbientLight(0xffffff, 0.5));
+  const key = new T.DirectionalLight(0xffffff, 0.75); key.position.set(-3, 6, 5); scene.add(key);
+  const rimA = new T.PointLight(0xfff200, 0.6, 9); rimA.position.set(-3, 3, 0); scene.add(rimA);
+  const rimB = new T.PointLight(0x006eb8, 0.6, 9); rimB.position.set(3, 2.5, 0); scene.add(rimB);
 
-  // ---------- backdrop: stars, planet, LED wall ----------
-  scene.background = new T.Color(0x05060a);
-  const sg = new T.BufferGeometry(); const sp = [];
-  for (let i = 0; i < 400; i++) sp.push((Math.random() - 0.5) * 40, Math.random() * 18 - 3, -12 - Math.random() * 10);
-  sg.setAttribute("position", new T.Float32BufferAttribute(sp, 3));
-  const stars = new T.Points(sg, new T.PointsMaterial({ color: 0xffffff, size: 0.08 }));
-  scene.add(stars);
+  // ---------- the room ----------
+  const canvasTex = (w, h, paint) => {
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const x = new T.CanvasTexture(c); x.repaint = p => { paint(c.getContext("2d"), p, w, h); x.needsUpdate = true; }; return x;
+  };
+  const flat = map => new T.MeshBasicMaterial({ map });
+  const BACK = -3.1;
+  const wallMat = glow(0x006eb8);
+  const back = new T.Mesh(new T.PlaneGeometry(30, 9), wallMat); back.position.set(0, 4.5, BACK - 0.3); scene.add(back);
+  const floorTex = canvasTex(128, 128, (g, p) => { g.fillStyle = p.paper; g.fillRect(0, 0, 128, 128); g.fillStyle = p.hi; g.fillRect(0, 0, 64, 64); g.fillRect(64, 64, 64, 64); });
+  floorTex.wrapS = floorTex.wrapT = T.RepeatWrapping; floorTex.repeat.set(15, 7);
+  const floor = new T.Mesh(new T.PlaneGeometry(30, 14), flat(floorTex)); floor.rotation.x = -Math.PI / 2; floor.position.z = 3.6; scene.add(floor);
+  // ceiling with fluorescent tubes running away from the camera
+  const ceil = new T.Mesh(new T.PlaneGeometry(30, 14), glow(0x0f2238)); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, 4.75, 3.6); scene.add(ceil);
+  const tubes = [-7.5, -2.5, 2.5, 7.5].map(x => { const m = new T.Mesh(box(0.34, 0.08, 5), glow(0xffffff)); m.position.set(x, 4.66, 0); scene.add(m); return m; });
 
-  const planet = part(sph(1.6, 28), toon(0xcc1236), scene, 4.6, 4.2, -9, 0);
-  const ring = new T.Mesh(new T.TorusGeometry(2.5, 0.06, 6, 60), M.hi);
-  ring.rotation.set(1.25, 0.2, 0.3); planet.add(ring);
+  // the big round sign behind the counter
+  const signTex = canvasTex(1024, 1024, (g, p) => {
+    g.clearRect(0, 0, 1024, 1024); g.fillStyle = p.pri; g.beginPath(); g.arc(512, 512, 508, 0, 7); g.fill();
+    g.fillStyle = p.onPri; g.textAlign = "center"; g.textBaseline = "middle"; g.font = '150px "Dela Gothic One", "Arial Black", sans-serif';
+    const text = "2AM ORBIT", step = 0.232;
+    [...text].forEach((ch, i) => { g.save(); g.translate(512, 512); g.rotate((i - (text.length - 1) / 2) * step); g.fillText(ch, 0, -400); g.restore(); });
+  });
+  const disc = new T.Mesh(new T.CircleGeometry(1.72, 64), new T.MeshBasicMaterial({ map: signTex, transparent: true })); disc.position.set(0, 2.55, BACK + 0.1); scene.add(disc);
 
-  const wall = new T.Group(); wall.position.set(0, 1.9, -2.6); scene.add(wall);
-  const COLS = 16, ROWS = 7, leds = [];
-  for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) {
-    const m = new T.Mesh(box(0.26, 0.17, 0.05), new T.MeshBasicMaterial({ color: 0x111111 }));
-    m.position.set((c - (COLS - 1) / 2) * 0.32, (r - (ROWS - 1) / 2) * 0.23, 0);
-    wall.add(m); leds.push({ m, c, r });
-  }
-  const wallFrame = part(box(5.4, 1.85, 0.08), M.dark, wall, 0, 0, -0.06, 0.02);
+  // shelving, left and right of the sign; boxes arrive once the covers are painted
+  const boardMat = glow(0xfdf3d8), edgeMat = glow(0xfff200), innerMat = glow(0x1e0e3f);
+  const boxes = [];
+  const shelfUnit = (parent, w, rows, base) => {
+    const g = new T.Group(); parent.add(g);
+    const H = rows * 0.98;
+    const bk = new T.Mesh(box(w, H, 0.06), innerMat); bk.position.set(0, base + H / 2, -0.16); g.add(bk);
+    for (let r = 0; r <= rows; r++) {
+      const b = new T.Mesh(box(w + 0.1, 0.05, 0.44), boardMat); b.position.set(0, base + r * 0.98, 0.06); g.add(b);
+      const e = new T.Mesh(box(w + 0.1, 0.11, 0.02), edgeMat); e.position.set(0, base + r * 0.98, 0.3); if (r < rows) g.add(e);
+    }
+    for (const s of [-1, 1]) { const u = new T.Mesh(box(0.08, H + 0.05, 0.46), boardMat); u.position.set(s * (w / 2 + 0.05), base + H / 2, 0.06); g.add(u); }
+    const n = Math.floor(w / 0.6), slots = [];
+    for (let r = 0; r < rows; r++) for (let k = 0; k < n; k++) slots.push([(k - (n - 1) / 2) * (w / n), base + r * 0.98 + 0.45]);
+    return { g, slots };
+  };
+  const units = [[-4.4, 4.7], [4.4, 4.7], [-9.6, 4.7], [9.6, 4.7]].map(([x, w]) => { const u = shelfUnit(scene, w, 4, 0.2); u.g.position.set(x, 0, BACK); return u; });
+  // low islands in the aisle, turned toward the door
+  for (const [x, z, ry] of [[-4.7, 0.5, 0.42], [4.7, 0.5, -0.42]]) { const u = shelfUnit(scene, 2.5, 1, 0.42); u.g.position.set(x, 0, z); u.g.rotation.y = ry; units.push(u);
+    const plinth = new T.Mesh(box(2.6, 0.42, 0.44), innerMat); plinth.position.set(0, 0.21, 0.06); u.g.add(plinth); }
+  window.orbitCovers?.then(({ canvas }) => {
+    const face = canvas.map(c => { const t = new T.CanvasTexture(c); t.anisotropy = 4; return new T.MeshBasicMaterial({ map: t }); });
+    const side = innerMat, geo = box(0.5, 0.75, 0.09);
+    let k = 0;
+    units.forEach((u, ui) => u.slots.forEach(([x, y]) => {
+      const i = (k++ * 5 + ui + Math.floor(k / 6)) % 6 + (ui % 2) * 6; // games left, anime right
+      if (k % 17 === 0) return; // one's out on rental
+      const m = new T.Mesh(geo, [side, side, side, side, face[i], side]);
+      m.position.set(x, y - 0.045, 0.1); m.rotation.set(-0.08, ((k * 7) % 5 - 2) * 0.02, 0); m.userData = { i, z: 0.1 };
+      u.g.add(m); boxes.push(m);
+    }));
+    if (reduce) frame();
+  });
+
+  // two hanging signs over the aisles
+  const hang = [["ゲーム", "Games", -4.4], ["アニメ", "Anime", 4.4]].map(([jp, en, x]) => {
+    const t = canvasTex(512, 128, (g, p) => { g.fillStyle = p.night; g.fillRect(0, 0, 512, 128); g.fillStyle = "#fff"; g.textBaseline = "middle"; g.textAlign = "center"; g.font = '66px "Dela Gothic One", sans-serif'; g.fillText(jp + " " + en, 256, 68, 480); });
+    const m = new T.Mesh(new T.PlaneGeometry(2.3, 0.575), flat(t)); m.position.set(x, 4.2, BACK + 1.1); scene.add(m); return t;
+  });
 
   // ---------- the booth ----------
   const booth = new T.Group(); booth.position.set(0, 0, 1.05); scene.add(booth);
-  part(box(3.6, 1.0, 1.2), M.desk, booth, 0, 0.5, 0);
+  part(box(4.2, 1.0, 1.2), M.desk, booth, 0, 0.5, 0, 0.015);
   // front panel with the station name painted on
-  const fc = document.createElement("canvas"); fc.width = 512; fc.height = 128;
-  const fg = fc.getContext("2d");
-  const frontTex = new T.CanvasTexture(fc);
-  const front = new T.Mesh(new T.PlaneGeometry(3.4, 0.85), new T.MeshBasicMaterial({ map: frontTex }));
-  front.position.set(0, 0.5, 0.61); booth.add(front);
-  function paintFront(p) {
-    fg.fillStyle = p.panel; fg.fillRect(0, 0, 512, 128);
-    for (let i = 0; i < 512; i += 16) { fg.fillStyle = i % 32 ? p.void : p.line; fg.fillRect(i, 104, 16, 24); }
-    fg.font = "900 58px Orbitron, sans-serif"; fg.textAlign = "center"; fg.textBaseline = "middle";
-    fg.fillStyle = p.sec; fg.fillText("2AM ORBIT", 259, 54);
-    fg.fillStyle = p.pri; fg.fillText("2AM ORBIT", 256, 52);
-    frontTex.needsUpdate = true;
-  }
+  const frontTex = canvasTex(1024, 256, (g, p) => {
+    g.fillStyle = p.night; g.fillRect(0, 0, 1024, 256); g.fillStyle = p.hi; g.fillRect(0, 0, 1024, 14); g.fillRect(0, 232, 1024, 24);
+    for (let x = -200; x < 1024; x += 128) { g.fillStyle = p.wall; g.beginPath(); g.moveTo(x, 232); g.lineTo(x + 218, 14); g.lineTo(x + 250, 14); g.lineTo(x + 32, 232); g.fill(); }
+  });
+  const front = new T.Mesh(new T.PlaneGeometry(4.2, 0.98), flat(frontTex)); front.position.set(0, 0.5, 0.62); booth.add(front);
+  // things left on the counter
+  const pile = new T.Group(); pile.position.set(-1.92, 1.0, 0.15); booth.add(pile);
+  ["#cc1236", "#f8ed43", "#00b49b", "#fdf3d8"].forEach((c, i) => { const m = part(box(0.3, 0.075, 0.46), toon(c), pile, 0, 0.04 + i * 0.08, 0, 0.03); m.rotation.y = [0.1, -0.12, 0.2, -0.04][i]; });
 
   const decks = [-1, 1].map(side => {
     const g = new T.Group(); g.position.set(side * 1.08, 1.0, 0.02); booth.add(g);
@@ -148,35 +184,29 @@
   }
   const L = makeArm(-1), R = makeArm(1);
 
-  // floor glow
-  const floor = new T.Mesh(new T.CircleGeometry(3.2, 40), new T.MeshBasicMaterial({ color: 0x006eb8, transparent: true, opacity: 0.25 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.y = 0.01; scene.add(floor);
-
   // ---------- CRT pass ----------
   const crt = new T.ShaderMaterial({
-    uniforms: { tex: { value: rt.texture }, time: { value: 0 }, lines: { value: LH }, tint: { value: new T.Color(0xfff200) } },
+    uniforms: { tex: { value: rt.texture }, time: { value: 0 }, lines: { value: 240 }, slip: { value: 0 } },
     vertexShader: "varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}",
     fragmentShader: `
-      uniform sampler2D tex; uniform float time; uniform float lines; uniform vec3 tint; varying vec2 vUv;
-      vec2 bend(vec2 uv){ uv=uv*2.-1.; vec2 o=abs(uv.yx)/vec2(4.2,3.4); uv+=uv*o*o; return uv*.5+.5; }
+      uniform sampler2D tex; uniform float time; uniform float lines; uniform float slip; varying vec2 vUv;
+      vec2 bend(vec2 uv){ uv=uv*2.-1.; vec2 o=abs(uv.yx)/vec2(6.2,3.9); uv+=uv*o*o; return uv*.5+.5; }
       float rnd(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
       void main(){
         vec2 uv=bend(vUv);
         if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.){ gl_FragColor=vec4(0.,0.,0.,1.); return; }
-        float wob=sin(uv.y*90.+time*3.)*.0008 + step(.995,rnd(vec2(floor(time*14.),floor(uv.y*40.))))*.012;
+        float band=floor(uv.y*22.); float wob=sin(uv.y*90.+time*3.)*.0004 + step(.997,rnd(vec2(floor(time*14.),floor(uv.y*40.))))*.006 + slip*(rnd(vec2(band,floor(time*24.)))-.5)*.16*step(.45,rnd(vec2(band,3.+floor(time*9.))));
         uv.x+=wob;
-        float ab=.0025+.0015*sin(time*.7);
+        float ab=.0011+slip*.012;
         vec3 c=vec3(texture2D(tex,uv+vec2(ab,0.)).r, texture2D(tex,uv).g, texture2D(tex,uv-vec2(ab,0.)).b);
         vec3 bl=(texture2D(tex,uv+vec2(.006,0.)).rgb+texture2D(tex,uv-vec2(.006,0.)).rgb+texture2D(tex,uv+vec2(0.,.008)).rgb)/3.;
-        c+=bl*.35;
-        c*=.78+.22*sin(uv.y*lines*3.14159);
-        c*=.92+.08*sin(uv.x*lines*4.18879);
+        c=c*.9+bl*.16;
+        c*=.9+.1*sin(uv.y*lines*6.28318);
         float roll=smoothstep(.0,.08,fract(uv.y*.6-time*.12))*smoothstep(.16,.08,fract(uv.y*.6-time*.12));
-        c+=roll*.06;
-        c+=(rnd(uv*time)-.5)*.09;
-        float v=pow(16.*uv.x*uv.y*(1.-uv.x)*(1.-uv.y),.3); c*=v;
-        c=mix(c,c*tint*1.3,.06);
-        c*=.97+.03*sin(time*55.);
+        c+=roll*.045;
+        c+=(rnd(uv*time)-.5)*.07;
+        float v=pow(16.*uv.x*uv.y*(1.-uv.x)*(1.-uv.y),.14); c*=v;
+        c+=smoothstep(.5,.0,distance(vUv,vec2(.2,1.02)))*.07;
         gl_FragColor=vec4(c,1.);
       }`
   });
@@ -186,30 +216,57 @@
   // ---------- palette ----------
   function setPalette(p) {
     const c = x => new T.Color(x);
-    M.pri.color = c(p.pri); M.sec.color = c(p.sec); M.hi.color = c(p.hi); M.label.color = c(p.pri);
-    L.hand.material.color = c(p.pri); R.hand.material.color = c(p.sec);
-    rimA.color = c(p.pri); rimB.color = c(p.sec); floor.material.color = c(p.sec);
-    M.desk.color = c(p.panel); M.dark.color = c(p.line).lerp(c("#1a1a22"), 0.55);
-    planet.material.color = c(p.sec).lerp(c(p.void), 0.25);
-    scene.background = c(p.void).lerp(c("#000"), 0.35);
-    crt.uniforms.tint.value = c(p.pri);
-    pal = p; paintFront(p);
+    M.pri.color = c(p.pri); M.sec.color = c(p.wall); M.hi.color = c(p.hi); M.label.color = c(p.pri);
+    L.hand.material.color = c(p.pri); R.hand.material.color = c(p.wall);
+    rimA.color = c(p.pri); rimB.color = c(p.hi);
+    M.desk.color = c(p.night); M.dark.color = c(p.night).lerp(c("#30303a"), 0.55);
+    wallMat.color = c(p.wall); innerMat.color = c(p.night); boardMat.color = c(p.paper); edgeMat.color = c(p.hi);
+    ceil.material.color = c(p.wall).lerp(c(p.night), 0.6);
+    pal = p; repaint();
   }
   let pal = null;
+  function repaint() { if (pal) [floorTex, signTex, frontTex, ...hang].forEach(t => t.repaint(pal)); }
+  Promise.resolve(window.orbitCovers).then(() => { repaint(); if (reduce) frame(); }); // again once the lettering font is in
 
   // ---------- the loop ----------
+  let camX = 0;
   function size() {
-    const w = cv.clientWidth, h = cv.clientHeight;
-    if (w && h) { renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+    const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+    const k = Math.min(2, devicePixelRatio || 1), a = w / h;
+    renderer.setSize(Math.round(w * k), Math.round(h * k), false);
+    const rh = Math.min(540, Math.round(h * k)); rt.setSize(Math.round(rh * a), rh);
+    crt.uniforms.lines.value = Math.min(240, h / 2.4);
+    cam.aspect = a; cam.fov = a < 1.25 ? 37 : 30; cam.updateProjectionMatrix();
+    if (reduce) frame();
   }
   const ro = new ResizeObserver(size); ro.observe(cv);
 
   const ease = x => x * x * (3 - 2 * x);
   const clock = new T.Clock();
+  let seen = true; new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(cv);
+
+  // ---------- picking up a box from the shelf ----------
+  const ray = new T.Raycaster(), mouse = new T.Vector2(), win = cv.parentElement, tag = document.getElementById("pick");
+  let hot = null;
+  function aim(e) {
+    const r = cv.getBoundingClientRect();
+    let x = (e.clientX - r.left) / r.width * 2 - 1, y = 1 - (e.clientY - r.top) / r.height * 2;
+    const ox = Math.abs(y) / 6.2, oy = Math.abs(x) / 3.9; x += x * ox * ox; y += y * oy * oy; // same curve as the glass
+    ray.setFromCamera(mouse.set(x, y), cam);
+    hot = ray.intersectObjects(boxes)[0]?.object || null;
+    win.classList.toggle("hot", !!hot);
+    if (hot) { tag.textContent = window.ORBIT.reviews[hot.userData.i].title; tag.style.left = Math.min(e.clientX - r.left + 14, r.width - tag.offsetWidth - 30) + "px"; tag.style.top = e.clientY - r.top + 18 + "px"; }
+  }
+  cv.addEventListener("pointermove", aim);
+  cv.addEventListener("pointerleave", () => { hot = null; win.classList.remove("hot"); });
+  cv.addEventListener("click", e => { aim(e); if (hot) window.orbitOpenCase?.(hot.userData.i); });
+
   let ownBeat = 0, lastT = 0, scratchDir = 1;
   const reach = (arm, x, y, z) => { arm.sh.rotation.x = x; arm.sh.rotation.z = y; arm.el.rotation.x = z; };
 
   function frame() {
+    if (!reduce) requestAnimationFrame(frame);
+    if (!pal || !seen || document.hidden || !cv.clientWidth) return;
     const t = clock.getElapsedTime(), dt = Math.min(0.05, t - lastT); lastT = t;
     const radio = window.orbitRadio;
     const live = radio && radio.on();
@@ -265,33 +322,24 @@
     mouth.scale.x = 0.6 + level * 1.2;
     beacon.visible = (beat % 2) < 1;
     chest.forEach((m, i) => (m.scale.y = 0.3 + 0.7 * Math.abs(Math.sin(beat * Math.PI + i))));
-    vu.forEach((m, i) => (m.material.color.set(i < 1 + level * 5 ? (i > 3 ? pal.sec : pal.pri) : "#222")));
-    rimA.intensity = 0.8 + 1.6 * hit; rimB.intensity = 0.8 + 1.6 * (ph >= 12 ? hit : 0.4);
-    floor.material.opacity = 0.15 + 0.25 * hit;
-    const pat = Math.floor(beat / 8) % 3;
-    for (const d of leds) {
-      let on;
-      if (pat === 0) on = d.r < (Math.sin(d.c * 0.7 + beat * 2) * 0.5 + 0.5) * ROWS * (0.4 + level);
-      else if (pat === 1) on = (d.c + d.r + Math.floor(beat * 2)) % 4 === 0;
-      else on = Math.abs(d.c - (COLS - 1) / 2) < (b * COLS) / 2 && d.r % 2 === Math.floor(beat) % 2;
-      d.m.material.color.set(on ? (d.r > 4 ? pal.sec : d.r > 2 ? pal.hi : pal.pri) : "#0d0d12");
-    }
-    stars.rotation.z = t * 0.004;
-    planet.rotation.y = t * 0.1;
-    cam.position.x = Math.sin(t * 0.25) * 0.5;
-    cam.lookAt(0, 1.45, 0);
+    vu.forEach((m, i) => (m.material.color.set(i < 1 + level * 5 ? (i > 3 ? pal.hi : pal.pri) : "#222")));
+    rimA.intensity = 0.4 + 0.6 * hit; rimB.intensity = 0.4 + 0.6 * (ph >= 12 ? hit : 0.4);
+    disc.scale.setScalar(1 + 0.018 * hit);
+    tubes[2].material.color.setScalar(Math.sin(t * 0.7) > 0.985 && Math.sin(t * 60) > 0 ? 0.55 : 1); // that one tube
+    for (const m of boxes) m.position.z += ((m === hot ? 0.34 : m.userData.z) - m.position.z) * 0.25;
+    camX = Math.sin(t * 0.22) * 0.45;
+    cam.position.set(camX, 2.35, cam.aspect < 1.25 ? 8.4 : 8.2); cam.lookAt(camX * 0.3, 2.02, 0);
+    crt.uniforms.slip.value = Math.max(0, 1 - (performance.now() - (window.orbitSlip ?? -1e4)) / 380);
 
     crt.uniforms.time.value = t;
     renderer.setRenderTarget(rt); renderer.render(scene, cam);
     renderer.setRenderTarget(null); renderer.render(post, pcam);
-    if (!reduce) requestAnimationFrame(frame);
   }
 
   window.orbitDJ = { setPalette: p => { setPalette(p); if (reduce) frame(); } };
   if (window.orbitPalette) setPalette(window.orbitPalette);
-  else setPalette({ void: "#12082a", panel: "#1e0e3f", line: "#3a2d6b", pri: "#fff200", sec: "#006eb8", hi: "#fdbf68" });
   size();
   frame();
-  } catch (e) { fail("NO SIGNAL"); }
+  } catch (e) { fail("The shop camera needs WebGL, and this browser has it turned off. Everything else works."); }
   }
 }

@@ -3,32 +3,17 @@
   const O = window.ORBIT;
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const art = window.orbitArt;
   const RKEY = "orbit.rentals.v1";
   const load = () => { try { return JSON.parse(localStorage.getItem(RKEY)) || []; } catch { return []; } };
   const keep = a => { try { localStorage.setItem(RKEY, JSON.stringify(a)); } catch {} };
   const reviews = O.reviews.map((r, i) => ({ ...r, i }));
 
-  const sticker = r => +r.score >= 9.5 ? ["STAFF PICK", "pick"] : r.tags.includes("import") ? ["IMPORT", "imp"] : ["CULT", "cult"];
-  const studio = r => r.sub.split("·").pop().trim();
   const year = r => (r.sub.match(/\b(19|20)\d\d\b/) || [""])[0];
+  const cover = i => `<img data-cover="${i}" alt="" width="400" height="600">`;
 
-  // ---------- shelves ----------
-  function spine(r) {
-    const [bg, fg, ac] = r.c, [st, cls] = sticker(r);
-    return `<button class="spine" data-i="${r.i}" style="--bg:${bg};--fg:${fg};--ac:${ac};--h:${88 + (r.title.length % 4) * 3}%"
-        aria-label="${esc(r.title)}, ${esc(r.score)} out of 10. Open the case">
-      <span class="sp-top">${r.kind === "game" ? "GAME" : "VHS"}</span>
-      <span class="sp-title">${esc(r.title.split(":")[0])}</span>
-      <span class="sp-yr">${esc(year(r))}</span>
-      <span class="sp-st ${cls}">${st}</span>
-      <span class="sp-score">${esc(r.score)}</span>
-    </button>`;
-  }
-  function faceOut(r) {
-    return `<button class="faceout" data-i="${r.i}" aria-label="${esc(r.title)}. Open the case">
-      ${art(r)}<span class="fo-title">${esc(r.title)}</span><span class="sp-st pick">STAFF PICK</span></button>`;
-  }
+  // ---------- shelves: every box faces out, with a tag on the shelf edge ----------
+  const slot = r => `<button class="slot${match(r) ? "" : " miss"}" data-i="${r.i}" aria-label="${esc(r.title)}, ${esc(r.score)} out of 10. Pick up the box">
+      ${cover(r.i)}<span class="strip"><span class="tag"><b>${esc(r.title)}</b>${esc(year(r))}<em>${esc(r.score)}</em></span></span></button>`;
   let aisle = "all", q = "", sort = "shelf";
   const sorters = {
     shelf: () => 0,
@@ -38,19 +23,14 @@
   };
   const match = r => !q || (r.title + " " + r.sub + " " + r.tags.join(" ") + " " + r.verdict).toLowerCase().includes(q);
   function renderShelves() {
-    const groups = [
-      ["game", "AISLE 1", "JAPAN IMPORTS & PS1 ODDITIES"],
-      ["anime", "AISLE 2", "ANIME · CULT & LATE NIGHT"]
-    ].filter(([k]) => aisle === "all" || aisle === k);
-    const picks = reviews.filter(r => +r.score >= 9.5 && (aisle === "all" || r.kind === aisle));
-    $("shelves").innerHTML = (picks.length ? `<div class="unit"><div class="aisle-sign"><b>WALL</b> STAFF PICKS</div><div class="shelf face">${picks.map(r => faceOut(r).replace('class="faceout"', `class="faceout${match(r) ? "" : " miss"}"`)).join("")}</div></div>` : "") +
-      groups.map(([k, n, label]) => `<div class="unit"><div class="aisle-sign"><b>${n}</b> ${label}</div>
-        <div class="shelf">${reviews.filter(r => r.kind === k).sort(sorters[sort]).map(r => spine(r).replace('class="spine"', `class="spine${match(r) ? (q ? " hit" : "") : " miss"}"`)).join("")}</div></div>`).join("");
+    $("shelves").innerHTML = [["game", "Games"], ["anime", "Anime"]].filter(([k]) => aisle === "all" || aisle === k)
+      .map(([k, label]) => `<div class="bay"><h3>${label}</h3><div class="shelf">${reviews.filter(r => r.kind === k).sort(sorters[sort]).map(slot).join("")}</div></div>`).join("");
+    window.orbitFill($("shelves"));
     const n = reviews.filter(r => (aisle === "all" || r.kind === aisle) && match(r)).length;
-    $("shelfCount").textContent = q ? `${n} tape${n === 1 ? "" : "s"} match "${q}"` : `${reviews.length} tapes in stock`;
+    $("shelfCount").textContent = q ? n ? `${n} found` : "Nothing found. Try a studio or a tag like rhythm" : "";
     document.querySelectorAll("#revFilter button").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === aisle));
   }
-  $("revFilter").addEventListener("click", e => { const f = e.target.closest("button")?.dataset.f; if (f) { aisle = f; renderShelves(); window.orbitGlitch?.(); } });
+  $("revFilter").addEventListener("click", e => { const f = e.target.closest("button")?.dataset.f; if (f) { aisle = f; renderShelves(); } });
   $("shelfQ").addEventListener("input", e => { q = e.target.value.trim().toLowerCase(); renderShelves(); });
   $("shelfSort").addEventListener("change", e => { sort = e.target.value; renderShelves(); });
   $("shelves").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) openCase(+b.dataset.i); });
@@ -61,36 +41,31 @@
   let current = 0;
   function openCase(i) {
     const r = reviews[i]; current = i;
-    const [st, cls] = sticker(r);
     const rented = load().some(x => x.i === i);
     $("caseBody").innerHTML = `
       <div class="case">
-        <div class="front stage" id="stage" tabindex="0" aria-label="Tape box. Drag or use arrow keys to turn it">
-          <div class="box3d" id="box3d" style="--bg:${r.c[0]};--fg:${r.c[1]};--ac:${r.c[2]}">
-            <div class="f3 fr">${art(r)}<div class="fr-title">${esc(r.title)}</div><span class="sp-st ${cls} big">${st}</span><span class="rating">${esc(r.score)}<small>/10</small></span></div>
-            <div class="f3 bk"><b>${esc(r.title)}</b><p>${esc(r.verdict)}</p><div class="bk-art">${art(r)}</div><span class="bk-bar">▌▍▎▏▌▋▍▏▎▌▌▍▎</span></div>
+        <div class="stage" id="stage" tabindex="0" aria-label="Tape box. Drag it or use the arrow keys to turn it">
+          <div class="box3d" id="box3d" style="--bg:${r.c[0]}">
+            <div class="f3 fr">${cover(i)}</div>
+            <div class="f3 bk"><b>${esc(r.title)}</b>${esc(r.verdict)}${cover(i)}</div>
             <div class="f3 sl"><span>${esc(r.title.split(":")[0])}</span></div>
-            <div class="f3 sr"><span>2AM ORBIT VIDEO</span></div>
-            <div class="f3 tp"></div>
-            <div class="f3 bt"></div>
+            <div class="f3 sr2"><span>${esc(r.title.split(":")[0])}</span></div>
+            <div class="f3 tp"></div><div class="f3 bt"></div>
           </div>
-          <span class="drag-hint">drag to turn the box</span>
+          <span class="small">Drag to turn it over</span>
         </div>
         <div class="back">
-          <h3 id="caseTitle">${esc(r.title)}</h3>
-          <div class="small">${esc(r.sub)}</div>
-          <p class="hand">"${esc(r.verdict)}"</p>
+          <h2 id="caseTitle">${esc(r.title)}</h2>
+          <p class="small">${esc(r.sub.replace(/ · /g, ", "))}</p>
+          <p class="pen">${esc(r.verdict)}</p>
           ${r.body.map(p => `<p>${esc(p)}</p>`).join("")}
-          <div>${r.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>
-          <div class="wada">${r.c.map(h => `<i style="background:${esc(h)}"></i>`).join("")} box colours: Wada No.${esc(r.wada)}</div>
-          <div class="case-acts">
-            <button id="rentBtn" class="alt" ${rented ? "disabled" : ""}>${rented ? "ALREADY RENTED" : "RENT · 3 NIGHTS"}</button>
-            <button class="ghost" id="caseClose">PUT IT BACK</button>
-          </div>
-          <div class="barcode" aria-hidden="true">${"▌▍▎▏▌▋▍▏▎▌".repeat(3)}<span>ORB-${String(1000 + i * 37)}</span></div>
-          <div class="rewind">BE KIND · PLEASE REWIND</div>
+          <div class="facts"><span class="score">${esc(r.score)}<small> out of 10</small></span><span>${r.tags.map(esc).join(", ")}</span>
+            <span>${r.c.map(h => `<i style="background:${esc(h)}"></i>`).join("")} Wada ${esc(r.wada)}</span></div>
+          <div class="acts"><button id="rentBtn" class="btn" ${rented ? "disabled" : ""}>${rented ? "You have this one" : "Rent for 3 nights"}</button>
+            <button class="btn plain" id="caseClose">Put it back</button></div>
         </div>
       </div>`;
+    window.orbitFill($("caseBody"));
     dlg.showModal ? dlg.showModal() : dlg.setAttribute("open", "");
     spin3d();
     window.orbitRadioWarble?.();
@@ -119,7 +94,7 @@
   window.orbitOpenCase = i => openCase(i);
   const close = () => (dlg.close ? dlg.close() : dlg.removeAttribute("open"));
   dlg.addEventListener("click", e => {
-    if (e.target === dlg || e.target.id === "caseClose" || e.target.id === "caseX") close();
+    if (e.target === dlg || e.target.id === "caseClose") close();
     if (e.target.id === "rentBtn") rent(current);
   });
 
@@ -128,35 +103,28 @@
   function rent(i) {
     const a = load();
     if (!a.some(x => x.i === i)) { a.push({ i, title: reviews[i].title, out: Date.now(), due: Date.now() + 3 * 864e5 }); keep(a); }
-    const b = $("rentBtn"); b.textContent = "RENTED ✓ ENJOY"; b.disabled = true;
+    const b = $("rentBtn"); b.textContent = "Rented"; b.disabled = true;
     renderRentals();
   }
   function renderRentals() {
     const a = load();
-    const html = a.length ? `<ul class="rentals">${a.map(x => {
-      const late = Date.now() > x.due;
-      return `<li><b>${esc(x.title)}</b><br><span class="small">${late ? "late! no fees here, just bring it back" : "due back " + esc(day(new Date(x.due)))}</span>
-        <button class="ghost ret" data-ret="${x.i}">⏪ REWIND &amp; RETURN</button></li>`;
-    }).join("")}</ul>` : `<p class="small" style="margin:0">Nothing checked out. Pull a tape off <a href="#reviews">the shelves</a>.</p>`;
+    const html = a.length ? `<ul class="rentals">${a.map(x => `<li><span><b>${esc(x.title)}</b><br>${Date.now() > x.due ? "Late. There's no fee, just bring it back." : "Due back " + esc(day(new Date(x.due)))}</span>
+        <button class="btn plain" data-ret="${x.i}">Rewind and return</button></li>`).join("")}</ul>` : `<p>Nothing out. Rent a tape from <a href="#reviews">the reviews</a> and it's listed here.</p>`;
     for (const id of ["homeRentals", "shelfRentals"]) if ($(id)) $(id).innerHTML = html;
   }
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-ret]"); if (!b) return;
-    b.textContent = "◀◀ REWINDING…"; b.disabled = true; b.classList.add("rw");
+    b.textContent = "Rewinding"; b.disabled = true;
     setTimeout(() => { keep(load().filter(x => x.i !== +b.dataset.ret)); renderRentals(); window.orbitGlitch?.(); }, 1100);
   });
   renderRentals();
 
-  // ---------- staff pick shelf-talker on Home ----------
+  // ---------- staff pick on the counter, a different one each day ----------
   const fr = reviews[Math.floor(Date.now() / 864e5) % reviews.length];
-  $("featured").innerHTML = `<div class="talker">
-    <button class="faceout" data-i="${fr.i}" aria-label="${esc(fr.title)}. Open the case">${art(fr)}<span class="fo-title">${esc(fr.title)}</span></button>
-    <div class="card-note">
-      <div class="tape"></div>
-      <div class="hand-h">Staff pick!</div>
-      <p class="hand">${esc(fr.verdict)}</p>
-      <p class="hand sig">— VEKTOR, night shift · ${esc(fr.score)}/10</p>
-      <button class="alt" data-i="${fr.i}">PULL THE CASE</button>
-    </div></div>`;
+  $("featured").innerHTML = `<button class="tapebox" data-i="${fr.i}" aria-label="${esc(fr.title)}. Pick up the box">${cover(fr.i)}</button>
+    <div><h2>${esc(fr.title)}</h2><p>${esc(fr.sub.replace(/ · /g, ", "))}</p>
+      <div class="note">${esc(fr.verdict)}<span>Vektor's pick tonight, ${esc(fr.score)} out of 10</span></div>
+      <button class="btn" data-i="${fr.i}">Read the review</button></div>`;
   $("featured").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) openCase(+b.dataset.i); });
+  window.orbitFill();
 }

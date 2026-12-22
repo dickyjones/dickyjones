@@ -4,292 +4,196 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>2AM ORBIT</title>
-<meta name="claude:search" content="A late-90s, early-2000s style fan site broadcasting at 2am: reviews of niche Japanese games and cult anime, station news, anonymous chan-style message boards, and a Creator of the Week where people share lesser-known creators with credit and permission. It has CRT scanlines, glitch effects, black lowercase bumper cards and a lofi radio generated in the browser. Resembles a retro anime block fan page or an old-school web portal.">
+<meta name="claude:search" content="Fan site for niche Japanese games and cult anime, built as a late-night video rental shop from around 2000. A robot DJ works the counter in a 3D shop seen on a curved CRT, with illustrated tape boxes to open, reviews, sourced fan-translation news, anonymous chan-style boards, a Creator of the Week that requires credit and permission, and a lofi radio generated in the browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;900&family=Permanent+Marker&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Dela+Gothic+One&family=Yusei+Magic&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div id="noise" aria-hidden="true"></div>
-<div id="crt" aria-hidden="true"><i class="roll"></i></div>
-<div id="bezel" aria-hidden="true"></div>
-<div id="trail" aria-hidden="true"></div>
-<div id="osd" aria-live="polite"></div>
-<div id="counter" aria-hidden="true"><b id="cState">▶ PLAY</b> <span id="cTime">0:00:00</span> <small>SP</small></div>
 
-
-<div class="ticker" aria-hidden="true"><span id="ticker"></span></div>
-<header class="street" id="street">
-  <div class="sky" aria-hidden="true"><i class="moon"></i></div>
-  <svg class="city far" id="cityFar" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 1600 400"></svg>
-  <svg class="city near" id="cityNear" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 1600 400"></svg>
-  <div class="store">
-    <div class="lightbox">
-      <h1 class="logo glitch" data-text="2AM ORBIT">2AM <b>ORBIT</b></h1>
-      <span class="lb-sub">VIDEO · GAMES · ANIME · <span class="onair"><i></i> ON AIR <span id="clock">02:00:00</span></span></span>
-    </div>
-    <div class="awning" aria-hidden="true"></div>
-    <div class="shopfront">
-      <div class="window w-tv">
-        <span class="neon">OPEN <b>'TIL 2AM</b></span>
-        <div class="tv" aria-label="VEKTOR, the station's robot host, DJing in 3D on an old CRT television">
-          <div class="tv-screen">
-            <canvas id="dj" aria-hidden="true"></canvas>
-            <span class="ch">CH-02</span>
-            <div class="glare"></div>
-          </div>
-          <div class="tv-panel">
-            <div class="say" id="say" aria-live="polite"></div>
-            <div class="knobs" aria-hidden="true"><i></i><i></i><span class="led"></span></div>
-          </div>
-          <div class="tv-brand" aria-hidden="true">ORBITRON · TRINITUBE 14"</div>
-        </div>
-      </div>
-      <a class="door" href="#reviews" aria-label="Walk in: browse the shelves">
-        <span class="door-sign">COME IN<br><b>WE'RE OPEN</b></span>
-        <span class="hours">HOURS<br>7PM – 2AM<br>EVERY NIGHT</span>
-        <span class="handle"></span>
-        <span class="drop">NIGHT DROP</span>
-      </a>
-      <div class="window w-posters" id="posters" aria-label="Posters in the store window">
-        <div class="decal">NEW ON THE SHELF</div>
-        <div class="poster-row" id="posterRow"></div>
-        <div class="decal small-d">BE KIND · REWIND</div>
-      </div>
+<header>
+  <div class="sign">
+    <div class="wrap">
+      <h1 class="logo" aria-label="2AM ORBIT"><a href="#home" aria-hidden="true" tabindex="-1">2AM <svg class="reel" viewBox="0 0 100 100"><path fill-rule="evenodd" d="M50 0a50 50 0 1 0 .1 0ZM50 24a26 26 0 1 1-.1 0Z"/><g><path id="tooth" d="M44 22h12v15h-12z"/><use href="#tooth" transform="rotate(120 50 50)"/><use href="#tooth" transform="rotate(240 50 50)"/></g></svg>RBIT</a></h1>
+      <p class="trade"><span lang="ja">レンタルビデオ</span> Games and anime from Japan.<br>It's <span id="clock">2:00am</span>. We're open.</p>
     </div>
   </div>
-  <div class="sidewalk">
-    <div class="aframe">
-      <div class="chalk">
-        <div class="chalk-h">TONIGHT</div>
-        <p>The late-night video store for the strange stuff: Japan-only imports, forgotten PS1 discs, quiet anime nobody else rented, and the small creators who keep it all alive.</p>
-        <p class="chalk-s">Nobody at the counter but a robot. He's DJing.</p>
-        <p class="ctas"><a class="btn" href="#reviews">Browse the shelves</a><a class="btn alt" href="#boards">Enter the boards</a></p>
-      </div>
-    </div>
-    <p class="hint">press <kbd>1</kbd>–<kbd>5</kbd> to change channel</p>
+  <div class="window" id="window">
+    <canvas id="dj" role="img" aria-label="Inside the shop: Vektor, a robot, DJs at the counter in front of shelves of tapes"></canvas>
+    <p class="caption" id="say"></p>
+    <p class="pick" id="pick" aria-hidden="true"></p>
   </div>
-  <canvas id="rain" aria-hidden="true"></canvas>
+  <nav class="main" aria-label="Sections">
+    <div class="wrap">
+      <a href="#home">Counter</a>
+      <a href="#reviews">Reviews</a>
+      <a href="#news">News</a>
+      <a href="#boards">Boards</a>
+      <a href="#creator">Creator<span class="long"> of the week</span></a>
+    </div>
+  </nav>
 </header>
-
-<nav class="main" aria-label="Sections">
-  <div class="in">
-    <a href="#home"><i class="chn">01</i>HOME</a>
-    <a href="#reviews"><i class="chn">02</i>SHELVES</a>
-    <a href="#news"><i class="chn">03</i>CORKBOARD</a>
-    <a href="#boards"><i class="chn">04</i>BOARDS</a>
-    <a href="#creator"><i class="chn">05</i>CREATOR OF THE WEEK</a>
-    <span class="tint" role="group" aria-label="Colour scheme" id="tint"></span>
-    <span class="hits">YOUR VISITS <b id="hits">000000</b></span>
-  </div>
-</nav>
 
 <main>
 
-<!-- HOME -->
-<section class="view" id="home">
-  <div class="grid">
+<section class="view" id="v-home">
+  <div class="wrap pickrow" id="featured"></div>
+  <button class="bump" id="bump" aria-label="Show another card"><span></span></button>
+  <div class="wrap two">
     <div>
-      <div class="bump" id="bump" aria-live="polite"><p></p><small>[bump] tap to change</small></div>
-
-      <div class="box">
-        <div class="bar"><span>STAFF_PICK.TXT</span><span class="x"><i></i><i></i><i></i></span></div>
-        <div class="body" id="featured"></div>
-      </div>
-
-      <div class="box">
-        <div class="bar"><span>LATEST_DISPATCHES.TXT</span><span class="x"><i></i><i></i><i></i></span></div>
-        <div class="body" id="homeNews"></div>
-      </div>
+      <h2>News</h2>
+      <div id="homeNews"></div>
+      <p><a href="#news">All the news</a></p>
     </div>
-
-    <aside>
-      <div class="box">
-        <div class="bar"><span>YOUR_RENTALS.DAT</span><span class="x"><i></i><i></i><i></i></span></div>
-        <div class="body" id="homeRentals"></div>
-      </div>
-      <div class="box">
-        <div class="bar"><span>CREATOR_OF_THE_WEEK</span><span class="x"><i></i><i></i><i></i></span></div>
-        <div class="body" id="homeCotw"></div>
-      </div>
-      <div class="directory">
-        <div class="dir-h">STORE DIRECTORY</div>
-        <div id="homeBoards"></div>
-      </div>
-      <div class="box">
-        <div class="bar"><span>COLOR_SIGNAL.PAL</span><span class="x"><i></i><i></i><i></i></span></div>
-        <div class="body" id="palInfo"></div>
-      </div>
-      <div class="tvguide">
-        <div class="tg-h"><b>TV GUIDE</b><span>late night · ch 02</span></div>
-        <table><tbody id="sched"></tbody></table>
-        <p class="tg-f">Schedule is the station's mood guide, not a real broadcast.</p>
-      </div>
-      <div class="box">
-        <div class="bar"><span>GUESTBOOK.HTM</span><span class="x"><i></i><i></i><i></i></span></div>
-        <div class="body">
-          <p class="small" style="margin-top:0">Sign the guestbook in <a href="#boards">/cw/</a>. Old habits.</p>
-          <div class="construct"><span>UNDER CONSTRUCTION</span></div>
-        </div>
-      </div>
-    </aside>
+    <div>
+      <h2>Boards</h2>
+      <div class="boardlist" id="homeBoards"></div>
+      <h2>Your rentals</h2>
+      <div id="homeRentals"></div>
+    </div>
   </div>
+  <div class="creatorband"><div class="wrap" id="homeCotw"></div></div>
 </section>
 
-<!-- REVIEWS -->
-<section class="view" id="reviews">
-  <h2>THE SHELVES</h2>
-  <p>Every tape here is a real release with a review on the back of the box. Pull one off the shelf to read it, then rent it for three nights. No membership card needed.</p>
-  <div class="aisles" id="revFilter" role="group" aria-label="Choose an aisle">
-    <button data-f="all" aria-pressed="true">WHOLE STORE</button>
-    <button data-f="game" aria-pressed="false">AISLE 1 · GAMES</button>
-    <button data-f="anime" aria-pressed="false">AISLE 2 · ANIME</button>
-  </div>
-  <div class="shelf-tools">
-    <label for="shelfQ" class="sr">Search the shelves</label>
-    <input id="shelfQ" type="search" placeholder="search the shelves: title, studio, vibe…" autocomplete="off">
-    <label for="shelfSort" class="sr">Sort</label>
-    <select id="shelfSort"><option value="shelf">shelf order</option><option value="score">highest rated</option><option value="year">oldest first</option><option value="title">A to Z</option></select>
-    <span class="status" id="shelfCount" aria-live="polite"></span>
-  </div>
-  <div class="grid">
+<section class="view" id="v-reviews">
+  <div class="wrap">
+    <div class="head">
+      <h2>Reviews</h2>
+      <p>Pick up a box to read the review on the back. If you like the sound of it, rent it for three nights.</p>
+    </div>
+    <div class="tools">
+      <div class="seg" id="revFilter" role="group" aria-label="Show">
+        <button data-f="all" aria-pressed="true">Everything</button><button data-f="game" aria-pressed="false">Games</button><button data-f="anime" aria-pressed="false">Anime</button>
+      </div>
+      <label for="shelfQ" class="sr">Search the shelves</label>
+      <input id="shelfQ" type="search" placeholder="Title, studio or tag" autocomplete="off">
+      <label for="shelfSort" class="sr">Sort</label>
+      <select id="shelfSort"><option value="shelf">Shelf order</option><option value="score">Highest rated</option><option value="year">Oldest first</option><option value="title">A to Z</option></select>
+      <span class="status" id="shelfCount" aria-live="polite"></span>
+    </div>
     <div id="shelves"></div>
-    <aside>
-      <div class="box">
-        <div class="bar"><span>YOUR_RENTALS.DAT</span><span class="x"><i></i><i></i><i></i></span></div>
-        <div class="body" id="shelfRentals"></div>
+    <h2>Your rentals</h2>
+    <div id="shelfRentals"></div>
+  </div>
+</section>
+
+<section class="view" id="v-news">
+  <div class="wrap">
+    <div class="head">
+      <h2>News</h2>
+      <p>Translations, reissues and shop notices. Got a lead? Leave it on <a href="#boards" data-board="jg">/jg/</a> or <a href="#boards" data-board="a">/a/</a>.</p>
+    </div>
+    <div class="notices" id="newsList"></div>
+  </div>
+</section>
+
+<section class="view" id="v-boards">
+  <div class="wrap">
+    <div class="boardtabs" id="boardTabs" role="group" aria-label="Choose a board"></div>
+    <div class="boardhead">
+      <h2 id="bName">/jg/</h2>
+      <p id="bDesc"></p>
+      <p class="small" id="bRules"></p>
+    </div>
+    <form class="postform" id="postForm" autocomplete="off">
+      <h3 id="formTitle">Start a new thread</h3>
+      <div class="f"><label for="pName">Name</label><input id="pName" maxlength="60" placeholder="Anonymous"></div>
+      <div class="f" id="subRow"><label for="pSub">Subject</label><input id="pSub" maxlength="80"></div>
+      <div class="f"><label for="pText">Comment</label><textarea id="pText" maxlength="2000" required></textarea></div>
+      <p class="small">Start a line with &gt; for greentext. Type &gt;&gt;123 to quote a post. Use name#secret to get a tripcode.</p>
+      <div class="acts">
+        <button type="submit" class="btn" id="pPost">Post</button>
+        <button type="button" class="btn plain" id="cancelReply">Cancel reply</button>
+        <button type="button" class="btn plain" id="backIdx">Back to the board</button>
+        <span class="status" id="bStatus" aria-live="polite"></span>
       </div>
-      <div class="box"><div class="bar"><span>STORE_POLICY.TXT</span><span class="x"><i></i><i></i><i></i></span></div>
-        <div class="body"><p style="margin-top:0">Rentals are three nights. Late fees are $0.00. We only ask one thing:</p><div class="rewind big">BE KIND · PLEASE REWIND</div></div></div>
-    </aside>
-  </div>
-  <dialog id="caseView" aria-labelledby="caseTitle">
-    <button class="ghost x-btn" id="caseX" aria-label="Close">✕</button>
-    <div id="caseBody"></div>
-  </dialog>
-</section>
-
-<!-- NEWS -->
-<section class="view" id="news">
-  <h2>COMMUNITY BOARD</h2>
-  <p>The corkboard by the door. Store news, new shelves, the radio, and what we're hunting for the import aisle.</p>
-  <div class="grid">
-    <div class="cork" id="newsList"></div>
-    <aside>
-      <div class="bump" id="bump2"><p></p><small>[bump]</small></div>
-      <div class="box"><div class="bar"><span>TIP_LINE</span><span class="x"><i></i><i></i><i></i></span></div>
-        <div class="body"><p style="margin-top:0">Got a lead on an import, a translation patch or a deep-cut series? Post it in <a href="#boards">/jg/</a> or <a href="#boards">/a/</a>.</p></div></div>
-    </aside>
+    </form>
+    <div class="seg" id="bMode" role="group" aria-label="Board view"><button data-m="index" aria-pressed="true">Index</button><button data-m="catalog" aria-pressed="false">Catalog</button></div>
+    <div id="threads"></div>
   </div>
 </section>
 
-<!-- BOARDS -->
-<section class="view" id="boards">
-  <div class="boardtabs" id="boardTabs" role="group" aria-label="Choose a board"></div>
-  <div class="boardhead">
-    <h2 id="bName">/jg/</h2>
-    <div class="bdesc" id="bDesc"></div>
-    <div class="small" id="bRules"></div>
-  </div>
-
-  <form class="postform" id="postForm" autocomplete="off">
-    <h3 id="formTitle" style="margin-top:0">Start a new thread</h3>
-    <div class="row">
-      <div><label for="pName">Name <span class="small">(use name#secret for a tripcode)</span></label><input id="pName" maxlength="60" placeholder="Anonymous"></div>
-      <div><label for="pSub">Subject</label><input id="pSub" maxlength="80"></div>
+<section class="view" id="v-creator">
+  <div class="wrap">
+    <div class="head">
+      <h2>Creator of the week</h2>
+      <p>One lesser-known artist, musician, translator or modder each week, picked from your nominations. Credit them by name, link to their own page, and get their permission first.</p>
     </div>
-    <label for="pText">Comment <span class="small">(&gt;greentext, &gt;&gt;123 to quote)</span></label>
-    <textarea id="pText" maxlength="2000" required></textarea>
-    <div class="acts">
-      <span class="status" id="bStatus" aria-live="polite"></span>
-      <button type="button" class="ghost" id="backIdx">◂ Board index</button>
-      <button type="button" class="ghost" id="cancelReply">Cancel reply</button>
-      <button type="submit" class="alt" id="pPost">POST</button>
-    </div>
-  </form>
-
-  <div class="bmode" id="bMode" role="group" aria-label="Board view"><button data-m="index" aria-pressed="true" class="ghost">INDEX</button><button data-m="catalog" aria-pressed="false" class="ghost">CATALOG</button></div>
-  <div id="threads"></div>
-</section>
-
-<!-- CREATOR OF THE WEEK -->
-<section class="view" id="creator">
-  <h2>CREATOR OF THE WEEK</h2>
-  <p>Every week we put one lesser-known creator in the spotlight. Artists, beatmakers, fan translators, modders, zine folks. You nominate, we feature. <b style="color:var(--sun)">Two rules: credit the creator and get their permission.</b></p>
-
-  <div class="cotw">
-    <div class="card" id="cotwCard"></div>
-    <div>
-      <div class="box">
-        <div class="slot" aria-hidden="true"><span>NIGHT DROP</span><i></i><small>nominations · open 24 hrs</small></div>
-        <div class="bar"><span>NIGHT_DROP.FRM</span><span class="x"><i></i><i></i><i></i></span></div>
-        <form class="body" id="subForm" autocomplete="off">
-          <label for="sHandle">Creator's name or handle *</label>
+    <div class="cotw">
+      <div>
+        <div class="member" id="cotwCard"></div>
+        <h3>Past weeks</h3>
+        <ul class="hall" id="hall"></ul>
+        <p class="small">These creators are made-up examples until real nominations are approved.</p>
+      </div>
+      <div>
+        <form class="slip" id="subForm" autocomplete="off">
+          <h3>Nominate someone</h3>
+          <label for="sHandle">Creator's name or handle</label>
           <input id="sHandle" maxlength="60" required>
-          <label for="sLink">Link to their own page (https://…) *</label>
+          <label for="sLink">Their own page</label>
           <input id="sLink" type="url" maxlength="300" required placeholder="https://">
-          <label for="sCraft">What do they make? *</label>
-          <input id="sCraft" maxlength="120" required placeholder="pixel art, beat tapes, fan translations…">
-          <label for="sWhy">Why should people know them? *</label>
+          <label for="sCraft">What do they make?</label>
+          <input id="sCraft" maxlength="120" required placeholder="Pixel art, beat tapes, fan translations">
+          <label for="sWhy">Why should people know them?</label>
           <textarea id="sWhy" maxlength="800" required></textarea>
-          <label for="sProof">How did they give permission? *</label>
-          <input id="sProof" maxlength="200" required placeholder="e.g. replied yes to my DM on 12/10, or I am the creator">
-          <label for="sBy">Your handle (for the credit line)</label>
+          <label for="sProof">How did they give permission?</label>
+          <input id="sProof" maxlength="200" required placeholder="They said yes by DM on 12 December">
+          <label for="sBy">Your handle (optional)</label>
           <input id="sBy" maxlength="40" placeholder="Anonymous">
-          <label class="check" for="sCredit"><input type="checkbox" id="sCredit" required> I've credited the creator by name and linked their own page, not a repost.</label>
-          <label class="check" for="sPerm"><input type="checkbox" id="sPerm" required> I have the creator's permission to feature them, or I am the creator.</label>
-          <p style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="submit" class="alt">DROP IT IN THE SLOT</button><span class="status" id="sStatus" aria-live="polite"></span></p>
-          <p class="small">Every nomination goes into a moderation queue first. No permission, no feature. Stolen or uncredited work gets removed.</p>
+          <label class="check" for="sCredit"><input type="checkbox" id="sCredit" required> <span>I've named the creator and linked their own page, not a repost.</span></label>
+          <label class="check" for="sPerm"><input type="checkbox" id="sPerm" required> <span>They gave me permission, or I am the creator.</span></label>
+          <button type="submit" class="btn">Send nomination</button>
+          <p class="status" id="sStatus" aria-live="polite"></p>
         </form>
-      </div>
-      <div class="box">
-        <div class="bar"><span>YOUR_NOMINATIONS</span><span class="x"><i></i><i></i><i></i></span></div>
-        <div class="body"><ul class="queue" id="myQueue"></ul></div>
+        <h3>Your nominations</h3>
+        <ul class="queue" id="myQueue"></ul>
       </div>
     </div>
   </div>
-
-  <h3>HALL OF PAST WEEKS</h3>
-  <div class="hall" id="hall"></div>
-  <p class="small">The featured creator and past weeks above are fictional placeholders. Swap them for real, approved nominations in js/data.js.</p>
 </section>
 
 </main>
 
-<div class="carpet" aria-hidden="true"></div>
 <footer>
-  <div class="ring">
-    <span class="badge a">ANIME RING ◂▸</span>
-    <span class="badge b">HTML 4.01 ✓</span>
-    <span class="badge c">800x600 OK</span>
-    <span class="badge d">CREDIT ARTISTS</span>
+  <div class="wrap">
+    <div>
+      <h2>Repaint the shop</h2>
+      <div class="tint" id="tint" role="group" aria-label="Colour scheme"></div>
+      <p id="palInfo"></p>
+    </div>
+    <div>
+      <p>2AM ORBIT is a fan site. The reviews are opinions, the box art is our own drawing, and the games and shows belong to the people who made them.</p>
+      <p>You've come in <span class="odo" id="hits">000001</span> times. Keys 1 to 5 switch sections.</p>
+    </div>
   </div>
-  <div class="rewind big">PLEASE BE KIND · REWIND</div>
-  <p class="small">store hours 7pm to 2am · night drop always open</p>
-  <p class="small">&lt;&lt; prev · <a href="#home">LATE NIGHT WEBRING</a> · random · next &gt;&gt;</p>
-  <p class="small">2AM ORBIT is a fan site. Reviews are opinions. Games and shows mentioned belong to their creators.<br>best viewed with the lights off · <span class="blinker">●</span> transmission ongoing</p>
 </footer>
 
-<div class="radio" id="radio" aria-label="Station radio">
-  <div class="bar"><span>ORBIT_FM.EXE</span><button id="rMin" aria-label="Minimize radio">_</button></div>
-  <div class="screen">
-    <div class="t"><span id="rTitle"></span></div>
-    <canvas aria-hidden="true"></canvas>
+<dialog id="caseView" aria-labelledby="caseTitle"><div id="caseBody"></div></dialog>
+
+<div class="radio" id="radio" role="region" aria-label="Shop radio">
+  <div class="shell">
+    <div class="label"><span id="rTitle"></span><button id="rMin" aria-label="Fold the radio away">&minus;</button></div>
+    <div class="tape" aria-hidden="true"><i></i><canvas></canvas><i></i></div>
   </div>
   <div class="ctl">
-    <button id="rPlay">▶ PLAY</button>
-    <button id="rNext">CH ▸</button>
-    <label for="rVol" class="small" style="margin:0;color:#000">VOL</label>
+    <button class="btn" id="rPlay">Play</button>
+    <button class="btn plain" id="rNext">Next</button>
+    <label for="rVol" class="sr">Volume</label>
     <input type="range" id="rVol" min="0" max="100" value="60">
   </div>
 </div>
 
+<div id="osd" aria-hidden="true"></div>
+<div id="tube" aria-hidden="true"></div>
+
 <script src="js/data.js"></script>
 <script src="js/palette.js"></script>
+<script src="js/covers.js"></script>
 <script src="js/app.js"></script>
 <script src="js/radio.js"></script>
 <script src="js/store.js"></script>
-<script src="js/street.js"></script>
 <script src="js/boards.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/dj.js"></script>
