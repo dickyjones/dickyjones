@@ -1,0 +1,34 @@
+{
+  "actions": [
+    {
+      "id": "Move",
+      "type": "axis",
+      "bindings": [
+        { "key": "W", "y": 1 },
+        { "key": "S", "y": -1 },
+        { "key": "D", "x": 1 },
+        { "key": "A", "x": -1 },
+        { "key": "Up", "y": 1 },
+        { "key": "Down", "y": -1 },
+        { "key": "Right", "x": 1 },
+        { "key": "Left", "x": -1 },
+        { "key": "Gamepad_Left2D", "deadZone": 0.2 }
+      ]
+    },
+    {
+      "id": "LookMouse",
+      "type": "axis",
+      "bindings": [{ "key": "Mouse2D" }]
+    },
+    {
+      "id": "LookStick",
+      "type": "axis",
+      "bindings": [{ "key": "Gamepad_Right2D", "deadZone": 0.15 }]
+    },
+    {
+      "id": "Menu",
+      "type": "button",
+      "bindings": [{ "key": "Escape" }, { "key": "Gamepad_Special_Right" }]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "note": "Dates and weekdays from the design file, section 2. Rows that give the story away are left out while this repository is public.",
+  "events": [
+    { "id": "dehn_killed",       "date": "1992-10-29", "weekday": "Thu" },
+    { "id": "dehn_call",         "date": "1992-11-03", "weekday": "Tue" },
+    { "id": "dehn_found",        "date": "1992-11-09", "weekday": "Mon" },
+    { "id": "ostrander_killed",  "date": "1992-11-21", "weekday": "Sat" },
+    { "id": "ostrander_call",    "date": "1992-11-27", "weekday": "Fri" },
+    { "id": "ostrander_found",   "date": "1992-12-02", "weekday": "Wed" },
+    { "id": "pruitt_killed",     "date": "1992-12-12", "weekday": "Sat" },
+    { "id": "pruitt_call",       "date": "1992-12-17", "weekday": "Thu" },
+    { "id": "pruitt_found",      "date": "1992-12-23", "weekday": "Wed" },
+    { "id": "voss_delivery",     "date": "1992-12-28", "weekday": "Mon" },
+    { "id": "hruska_retires",    "date": "1992-12-31", "weekday": "Thu" },
+    { "id": "voss_killed",       "date": "1993-01-04", "weekday": "Mon" },
+    { "id": "voss_last_entry",   "date": "1993-01-13", "weekday": "Wed" },
+    { "id": "voss_found",        "date": "1993-01-14", "weekday": "Thu" },
+    { "id": "skaggs_arrives",    "date": "1993-01-18", "weekday": "Mon" },
+    { "id": "voss_return",       "date": "1993-01-19", "weekday": "Tue" }
+  ]
+}

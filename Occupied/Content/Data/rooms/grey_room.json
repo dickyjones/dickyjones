@@ -1,0 +1,32 @@
+{
+  "id": "grey_room",
+  "boxes": [
+    { "name": "floor",              "min": [-12, -12, -10],  "max": [824, 412, 0],    "shade": 0.30 },
+    { "name": "ceiling",            "min": [-12, -12, 244],  "max": [824, 412, 256],  "shade": 0.70 },
+
+    { "name": "wall_back",          "min": [-12, -12, 0],    "max": [0, 412, 244],    "shade": 0.50 },
+    { "name": "wall_left",          "min": [0, -12, 0],      "max": [500, 0, 244],    "shade": 0.50 },
+    { "name": "wall_right",         "min": [0, 400, 0],      "max": [500, 412, 244],  "shade": 0.50 },
+    { "name": "wall_front_left",    "min": [500, -12, 0],    "max": [512, 160, 244],  "shade": 0.50 },
+    { "name": "wall_front_right",   "min": [500, 241, 0],    "max": [512, 412, 244],  "shade": 0.50 },
+    { "name": "wall_over_doorway",  "min": [500, 160, 203],  "max": [512, 241, 244],  "shade": 0.50 },
+
+    { "name": "hall_wall_left",     "min": [512, 128, 0],    "max": [812, 140, 244],  "shade": 0.45 },
+    { "name": "hall_wall_right",    "min": [512, 260, 0],    "max": [812, 272, 244],  "shade": 0.45 },
+    { "name": "hall_wall_end",      "min": [812, 128, 0],    "max": [824, 272, 244],  "shade": 0.45 },
+
+    { "name": "counter",            "min": [120, 0, 0],      "max": [420, 61, 91],    "shade": 0.60 },
+    { "name": "table",              "min": [200, 230, 0],    "max": [350, 320, 76],   "shade": 0.40 },
+    { "name": "chair_seat",         "min": [150, 255, 0],    "max": [195, 300, 45],   "shade": 0.40 }
+  ],
+  "lights": [
+    { "name": "ceiling_bulb", "at": [250, 200, 225], "lumens": 800, "kelvin": 2700 },
+    { "name": "hall_bulb",    "at": [740, 200, 225], "lumens": 250, "kelvin": 2700 }
+  ],
+  "spawn": { "at": [70, 150, 0], "yaw": 0 },
+  "mustReach": [
+    { "name": "counter",        "at": [270, 100, 0] },
+    { "name": "behind the table", "at": [275, 360, 0] },
+    { "name": "end of the hall", "at": [770, 200, 0] }
+  ]
+}

@@ -1,0 +1,14 @@
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+.vscode/
+*.sln
+*.slnx
+*.vcxproj*
+.vsconfig
+
+# The full design and script. Kept out of Git while this repository is public.
+Docs/DESIGN.md
