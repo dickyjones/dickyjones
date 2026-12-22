@@ -7,30 +7,20 @@ local Players = game:GetService("Players")
 
 local ProfileStore = require(script.Parent.Packages.ProfileStore)
 
-local STORE_NAME = "BalloonHeist_v2"
+local STORE_NAME = "RentADragon_v1"
 
 local TEMPLATE = {
 	Coins = 0,
-	Balloons = 10, -- tied to your island (Config.StarterBalloons)
-	BestBalloons = 10,
-	Producers = {}, -- producer id -> how many you own
-	ClickLevel = 1,
-	HandsLevel = 1,
-	PenLevel = 1,
-	Defense = { Lock = 1, Vault = 1, Bubble = 1 },
-	Monsters = {}, -- { id = number, s = species id }
-	NextMonsterId = 1,
-	Heists = 0,
-	Bonks = 0,
-	Tamed = 0,
-	LastSeen = 0, -- os.time(), for offline pump earnings
-	Skins = { Party = true },
-	EquippedSkin = "Party",
-	CratesSincePity = 0,
-	ShopDay = 0,
-	ShopOffers = {},
-	FreeRerollDay = 0,
-	PurchaseHistory = {},
+	Dragons = {}, -- { u = id within this save, s = seed }
+	NextUid = 1,
+	Eggs = {}, -- eggs on your nests: { s = seed, l = look, t = biome, r = os.time() when ready }
+	Levels = { Nests = 1, Space = 1, Locks = 1 },
+	Book = {}, -- discoveries: "Drake_Ember" or "r3" -> true
+	Hatched = 0,
+	Stolen = 0,
+	RentEarned = 0,
+	Started = false, -- has had the starter egg and coins
+	LastSeen = 0, -- os.time(), for offline earnings
 }
 
 local DataService = {}
@@ -40,7 +30,7 @@ local profiles: { [Player]: any } = {}
 
 -- Starts the player's session. Returns their data, or nil if they left or
 -- were kicked because it couldn't load.
-function DataService.Load(player: Player)
+function DataService.Load(player: Player): any
 	local profile = PlayerStore:StartSessionAsync("u_" .. player.UserId, {
 		Cancel = function()
 			return player.Parent ~= Players
@@ -72,42 +62,26 @@ function DataService.Load(player: Player)
 	return profile.Data
 end
 
-function DataService.Get(player: Player)
+function DataService.Get(player: Player): any
 	local profile = profiles[player]
 	return profile and profile.Data
 end
 
--- Saves now and yields until `isSaved(lastSavedData)` is true, or the session
--- ends. Used by ProcessReceipt so purchases are only confirmed once stored.
-function DataService.ConfirmSavedAsync(player: Player, isSaved: (any) -> boolean): boolean
+-- Saves soon rather than at the next autosave. Used when a dragon changes
+-- hands, so both players' saves agree.
+function DataService.Save(player: Player)
 	local profile = profiles[player]
-	if not profile then
-		return false
-	end
-	if profile.LastSavedData and isSaved(profile.LastSavedData) then
-		return true
-	end
-	while profile:IsActive() do
-		local before = profile.LastSavedData
+	if profile and profile:IsActive() then
 		profile:Save()
-		if profile.LastSavedData == before then
-			profile.OnAfterSave:Wait()
-		end
-		if profile.LastSavedData and isSaved(profile.LastSavedData) then
-			return true
-		end
-		if profile:IsActive() then
-			task.wait(10)
-		end
 	end
-	return false
 end
 
-Players.PlayerRemoving:Connect(function(player)
+-- Final save, and lets another server load this player.
+function DataService.Close(player: Player)
 	local profile = profiles[player]
 	if profile then
-		profile:EndSession() -- final save + releases the session lock
+		profile:EndSession()
 	end
-end)
+end
 
 return DataService

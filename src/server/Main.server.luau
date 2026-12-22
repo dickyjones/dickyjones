@@ -1,469 +1,617 @@
--- Balloon Heist: click and build pumps to make balloons, tie them to your
--- island so it floats higher, tame monsters that boost everything you make,
--- and steal (and defend) balloons and monsters.
--- The server owns every number; the client only asks.
+-- Rent a Dragon: find eggs, hatch one-of-a-kind dragons, fly them, rent them
+-- out, and steal everyone else's. The server owns every number; the client
+-- only asks.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Dragon = require(Shared.Dragon)
 local Format = require(Shared.Format)
 
 local DataService = require(script.Parent.DataService)
-local Monetization = require(script.Parent.Monetization)
-local Islands = require(script.Parent.Islands)
-local Flight = require(script.Parent.Flight)
-local Field = require(script.Parent.Field)
-local Crates = require(script.Parent.Crates)
-local Monsters = require(script.Parent.Monsters)
+local World = require(script.Parent.World)
+local Lairs = require(script.Parent.Lairs)
+local Eggs = require(script.Parent.Eggs)
+local Wild = require(script.Parent.Wild)
+local Rentals = require(script.Parent.Rentals)
 
-Players.RespawnTime = 2
+Players.CharacterAutoLoads = false
 
--- Remotes
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
-local function remote(className: string, name: string)
+local function remote(className: string, name: string): any
 	local r = Instance.new(className)
 	r.Name = name
 	r.Parent = remotes
 	return r
 end
-local StateEvent = remote("RemoteEvent", "State")
-local NotifyEvent = remote("RemoteEvent", "Notify")
-local RevealEvent = remote("RemoteEvent", "Reveal")
-local ClickEvent = remote("RemoteEvent", "Click")
-local RequestFunction = remote("RemoteFunction", "Request")
+local StateEvent = remote("RemoteEvent", "State") -- everything the HUD shows
+local NotifyEvent = remote("RemoteEvent", "Notify") -- (text, kind)
+local RevealEvent = remote("RemoteEvent", "Reveal") -- (seed, howYouGotIt, isNew)
+local RequestFunction = remote("RemoteFunction", "Request") -- (action, ...)
 remotes.Parent = ReplicatedStorage
 
-Islands.Init()
-Field.Init()
-Monsters.Init()
+-- Per-player state that isn't saved.
+type Loot = { owner: Player, uid: number, seed: number, startedAt: number, from: Vector3 }
+type Ride = { seed: number, uid: number? } -- uid is nil on a rental
+type Session = {
+	egg: Eggs.Egg?,
+	loot: Loot?,
+	ride: Ride?,
+	shieldUntil: number,
+	lastBonk: number,
+	lastMount: number,
+	tokens: number,
+	tokensAt: number,
+	full: number,
+}
+local sessions: { [Player]: Session } = {}
+local book = Rentals.New()
+local stableRefreshAt = os.clock() + Config.StableRefreshSeconds
 
--- Per-player session state (not saved).
-local sessions: { [Player]: any } = {}
+local pillowTemplate: Tool
 
+----------------------------------------------------------------------
+-- Little helpers
+----------------------------------------------------------------------
 local function notify(player: Player, text: string, kind: string?)
 	NotifyEvent:FireClient(player, text, kind or "info")
 end
 
-local function broadcast(except: Player?, text: string, kind: string?)
-	for _, other in Players:GetPlayers() do
-		if other ~= except then
-			notify(other, text, kind)
+local function broadcast(text: string, kind: string?, except: Player?)
+	for player in sessions do
+		if player ~= except then
+			notify(player, text, kind)
 		end
 	end
 end
 
-----------------------------------------------------------------------
--- Derived numbers
-----------------------------------------------------------------------
-local function stolenTotal(session): number
+local function rootOf(player: Player): BasePart?
+	local character = player.Character
+	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+local function humanoidOf(player: Player): Humanoid?
+	local character = player.Character
+	return character and character:FindFirstChildOfClass("Humanoid")
+end
+
+local function setOnCharacter(player: Player, name: string, value: any)
+	if player.Character then
+		player.Character:SetAttribute(name, value)
+	end
+end
+
+local function isDizzy(player: Player): boolean
+	local humanoid = humanoidOf(player)
+	return not humanoid or humanoid.Health <= 0 or humanoid:GetAttribute("Dizzy") == true
+end
+
+local function levelValue(data: any, key: string): number
+	return (Config.Upgrades :: any)[key].values[data.Levels[key]]
+end
+
+local function findDragon(data: any, uid: any): (any, number?)
+	for index, entry in data.Dragons do
+		if entry.u == uid then
+			return entry, index
+		end
+	end
+	return nil, nil
+end
+
+-- The player running off with this dragon right now, if any.
+local function thiefOf(owner: Player, uid: number): Player?
+	for player, session in sessions do
+		if session.loot and session.loot.owner == owner and session.loot.uid == uid then
+			return player
+		end
+	end
+	return nil
+end
+
+local function isAway(owner: Player, uid: number): boolean
+	return Rentals.IsOut(book, owner.UserId, uid) ~= nil or thiefOf(owner, uid) ~= nil
+end
+
+local function incomeOf(player: Player, data: any): number
 	local total = 0
-	for _, n in session.stolen do
-		total += n
+	for _, entry in data.Dragons do
+		if not isAway(player, entry.u) then
+			total += Dragon.FromSeed(entry.s).income
+		end
 	end
 	return total
 end
 
-local function isThief(session): boolean
-	return stolenTotal(session) > 0 or session.carryMonster ~= nil
-end
-
-local function capacity(player: Player, data): number
-	return Config.Capacity(data.HandsLevel, Monetization.Has(player, "BigHands"))
-end
-
-local function multiplier(data): number
-	return Config.MonsterMultiplier(data.Monsters)
-end
-
--- Balloons per second from pumps, with monsters and passes.
-local function production(player: Player, data): number
-	return Config.BaseProduction(data.Producers) * (Monetization.Has(player, "MegaPump") and 2 or 1) * multiplier(data)
-end
-
-local function clickPower(data): number
-	return Config.ClickPower(data.ClickLevel) * multiplier(data)
-end
-
-local function coinsPerSecond(player: Player, data): number
-	return data.Balloons * Config.CoinsPerBalloonPerSecond * (Monetization.Has(player, "DoubleCoins") and 2 or 1)
-end
-
-local function defenseValue(data, key: string): number
-	return Config.DefenseByKey[key].value(data.Defense[key] or 1)
-end
-
 ----------------------------------------------------------------------
--- Island + state sync
+-- Showing the lair and the HUD
 ----------------------------------------------------------------------
-local function refreshIsland(player: Player)
-	local data, session = DataService.Get(player), sessions[player]
-	if not data or not session or not session.plot then
-		return
-	end
-	local plot = session.plot
-	Islands.Update(plot, data.Balloons, data.EquippedSkin, Format.Number(production(player, data)) .. " balloons / sec")
-	local hold = defenseValue(data, "Lock")
-	if plot.stealPrompt then
-		plot.stealPrompt.HoldDuration = hold
-	end
-	Monsters.SetIslandMonsters(plot, player.UserId, data.Monsters, hold)
-end
-
 local function pushState(player: Player)
-	local data, session = DataService.Get(player), sessions[player]
-	if not data or not session then
-		return
-	end
-	local leaderstats = player:FindFirstChild("leaderstats")
-	if leaderstats then
-		leaderstats.Balloons.Value = math.floor(data.Balloons)
-		leaderstats.Coins.Value = math.floor(data.Coins)
-	end
-	local owned = {}
-	for skinId in data.Skins do
-		table.insert(owned, skinId)
-	end
-	local wilds = {}
-	for _, wild in Islands.Wild() do
-		table.insert(wilds, { index = wild.index, name = wild.name, tier = wild.tier })
-	end
-	local plots = {}
-	for _, plot in Islands.All() do
-		if plot.owner and plot.owner ~= player then
-			table.insert(plots, { index = plot.index, name = plot.owner.DisplayName })
-		end
-	end
-	StateEvent:FireClient(player, {
-		Coins = math.floor(data.Coins),
-		CoinsPerSecond = coinsPerSecond(player, data),
-		Balloons = math.floor(data.Balloons),
-		Production = production(player, data),
-		ClickPower = clickPower(data),
-		ClickLevel = data.ClickLevel,
-		Multiplier = multiplier(data),
-		Producers = data.Producers,
-		Height = math.floor(Config.PlotBaseHeight + Config.IslandLift(data.Balloons)),
-		Carry = session.carry,
-		Stolen = stolenTotal(session),
-		CarryMonster = session.carryMonster and session.carryMonster.s,
-		Capacity = capacity(player, data),
-		HandsLevel = data.HandsLevel,
-		PenLevel = data.PenLevel,
-		PenCapacity = Config.PenCapacity(data.PenLevel),
-		Monsters = data.Monsters,
-		Defense = data.Defense,
-		Passes = Monetization.GetAll(player),
-		Skins = owned,
-		EquippedSkin = data.EquippedSkin,
-		CratesSincePity = data.CratesSincePity,
-		ShopOffers = data.ShopOffers,
-		FreeReroll = data.FreeRerollDay ~= Crates.Today(),
-		CratesRestricted = Crates.IsRestricted(player),
-		Heists = data.Heists,
-		Bonks = data.Bonks,
-		Tamed = data.Tamed,
-		PlotIndex = session.plot and session.plot.index,
-		Wilds = wilds,
-		Plots = plots,
-	})
-end
-
-----------------------------------------------------------------------
--- Carrying balloons (and stolen monsters)
-----------------------------------------------------------------------
-local function updateCarryVisual(player: Player)
-	local session, data = sessions[player], DataService.Get(player)
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not session or not data or not root then
-		return
-	end
-	-- Clients draw the carried monster from this attribute.
-	character:SetAttribute("CarryMonster", session.carryMonster and session.carryMonster.s or nil)
-
-	local old = character:FindFirstChild("CarryBundle")
-	if old then
-		old:Destroy()
-	end
-	local thief = isThief(session)
-	if session.carry <= 0 and not thief then
-		return
-	end
-	local bundle = Instance.new("Model")
-	bundle.Name = "CarryBundle"
-	local count = if session.carry > 0 then math.clamp(math.ceil(session.carry / math.max(1, capacity(player, data) / 6)), 1, 6) else 1
-	for i = 1, count do
-		local color, material = Config.SkinLook(data.EquippedSkin, i, count)
-		local balloon = Islands.MakeBalloon(color, 2.6, material)
-		balloon.Anchored = false
-		balloon.Massless = true
-		balloon.Transparency = if session.carry > 0 then 0 else 1
-		local angle = i / count * math.pi * 2
-		balloon.CFrame = root.CFrame * CFrame.new(math.cos(angle) * 1.6, 5.5 + (i % 2) * 0.8, math.sin(angle) * 1.6)
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0 = root
-		weld.Part1 = balloon
-		weld.Parent = balloon
-		balloon.Parent = bundle
-		if i == 1 then
-			local gui = Instance.new("BillboardGui")
-			gui.Size = UDim2.fromOffset(200, 36)
-			gui.StudsOffset = Vector3.new(0, 3, 0)
-			gui.AlwaysOnTop = thief -- thieves are visible through walls
-			gui.MaxDistance = 400
-			local label = Instance.new("TextLabel")
-			label.BackgroundTransparency = 1
-			label.Size = UDim2.fromScale(1, 1)
-			label.Font = Enum.Font.FredokaOne
-			label.TextScaled = true
-			label.TextStrokeTransparency = 0
-			local parts = {}
-			if session.carry > 0 then
-				table.insert(parts, Format.Number(session.carry) .. " balloons")
-			end
-			if session.carryMonster then
-				local species = Config.MonstersById[session.carryMonster.s]
-				table.insert(parts, species and species.name or "a monster")
-			end
-			label.Text = (thief and "THIEF! " or "") .. table.concat(parts, " + ")
-			label.TextColor3 = thief and Color3.fromRGB(255, 80, 80) or Color3.new(1, 1, 1)
-			label.Parent = gui
-			gui.Parent = balloon
-		end
-	end
-	bundle.Parent = character
-end
-
-local function addMonster(data, speciesId: string)
-	table.insert(data.Monsters, { id = data.NextMonsterId, s = speciesId })
-	data.NextMonsterId += 1
-end
-
--- Drops everything being carried. Stolen balloons and monsters go back to their owners.
-local function dropCarry(player: Player): (number, number, boolean)
-	local session = sessions[player]
-	if not session or (session.carry <= 0 and not session.carryMonster) then
-		return 0, 0, false
-	end
-	local stolen = 0
-	for userId, n in session.stolen do
-		stolen += n
-		local owner = Players:GetPlayerByUserId(userId)
-		local ownerData = owner and DataService.Get(owner)
-		if ownerData then
-			ownerData.Balloons += n
-			notify(owner, Format.Number(n) .. " stolen balloons floated back to your island!", "good")
-			refreshIsland(owner)
-			pushState(owner)
-		end
-	end
-	local hadMonster = session.carryMonster ~= nil
-	if hadMonster then
-		local owner = Players:GetPlayerByUserId(session.carryMonster.from)
-		local ownerData = owner and DataService.Get(owner)
-		if ownerData then
-			addMonster(ownerData, session.carryMonster.s)
-			local species = Config.MonstersById[session.carryMonster.s]
-			notify(owner, "Your " .. (species and species.name or "monster") .. " ran back home!", "good")
-			refreshIsland(owner)
-			pushState(owner)
-		end
-		session.carryMonster = nil
-	end
-	local total = session.carry
-	session.carry = 0
-	session.stolen = {}
-	updateCarryVisual(player)
-	pushState(player)
-	return total, stolen, hadMonster
-end
-
-Field.OnGrab = function(player: Player, value: number): boolean
-	local session, data = sessions[player], DataService.Get(player)
-	if not session or not data or Flight.IsFlying(player) then
-		return false
-	end
-	local room = capacity(player, data) - session.carry
-	if room <= 0 then
-		local now = os.clock()
-		if now - session.lastFullWarning > 4 then
-			session.lastFullWarning = now
-			notify(player, "Your hands are full! Fly home and tie them to your post.", "bad")
-		end
-		return false
-	end
-	session.carry += math.min(room, value)
-	if value >= Config.GoldenMultiplier then
-		notify(player, "Golden balloon! +" .. value, "gold")
-	end
-	notify(player, "", "pop")
-	updateCarryVisual(player)
-	pushState(player)
-	return true
-end
-
-local function tie(player: Player)
 	local session, data = sessions[player], DataService.Get(player)
 	if not session or not data then
 		return
 	end
-	if session.carryMonster then
-		if #data.Monsters >= Config.PenCapacity(data.PenLevel) then
-			notify(player, "Your pen is full! Upgrade it or release a monster first.", "bad")
-		else
-			local species = Config.MonstersById[session.carryMonster.s]
-			addMonster(data, session.carryMonster.s)
-			data.Heists += 1
-			session.carryMonster = nil
-			notify(player, "MONSTER HEIST! " .. (species and species.name or "A monster") .. " lives on your island now!", "gold")
+	local now = os.time()
+
+	local dragons = {}
+	for _, entry in data.Dragons do
+		local offer = Rentals.Offer(book, player.UserId, entry.u)
+		local out = Rentals.IsOut(book, player.UserId, entry.u)
+		table.insert(dragons, {
+			uid = entry.u,
+			seed = entry.s,
+			price = offer and offer.price,
+			minutes = offer and offer.minutes,
+			outUntil = out and out.endsAt,
+			stolen = thiefOf(player, entry.u) ~= nil,
+		})
+	end
+	local eggs = {}
+	for _, egg in data.Eggs do
+		table.insert(eggs, { look = egg.l, biome = egg.t, readyAt = egg.r }) -- never the seed
+	end
+
+	local market = {}
+	for _, offer in book.offers do
+		local owner = Players:GetPlayerByUserId(offer.ownerId)
+		local ownerData = owner and DataService.Get(owner)
+		local entry = ownerData and findDragon(ownerData, offer.uid)
+		if entry and owner ~= player and not isAway(owner :: Player, offer.uid) then
+			table.insert(market, {
+				ownerId = offer.ownerId, owner = (owner :: Player).DisplayName, uid = offer.uid,
+				seed = entry.s, price = offer.price, minutes = offer.minutes,
+			})
 		end
 	end
-	if session.carry > 0 then
-		local total, stolen = session.carry, stolenTotal(session)
-		data.Balloons += total
-		data.Coins += total
-		data.BestBalloons = math.max(data.BestBalloons, data.Balloons)
-		if stolen > 0 then
-			data.Heists += 1
-			notify(player, "HEIST COMPLETE! You kept " .. Format.Number(stolen) .. " stolen balloons!", "gold")
-		else
-			notify(player, "+" .. Format.Number(total) .. " balloons tied! Your island rises.", "good")
-		end
-		session.carry = 0
-		session.stolen = {}
+
+	local rental = Rentals.Of(book, player.UserId)
+	StateEvent:FireClient(player, {
+		now = now,
+		coins = data.Coins,
+		income = incomeOf(player, data),
+		dragons = dragons,
+		eggs = eggs,
+		levels = table.clone(data.Levels),
+		book = data.Book,
+		market = market,
+		stable = Wild.Stable,
+		stableRefreshIn = math.max(0, math.floor(stableRefreshAt - os.clock())),
+		rental = rental and { seed = rental.seed, endsAt = rental.endsAt },
+		riding = session.ride and { uid = session.ride.uid, seed = session.ride.seed },
+		carryingEgg = session.egg ~= nil,
+		stealing = session.loot and session.loot.seed,
+		shieldFor = math.max(0, math.ceil(session.shieldUntil - os.clock())),
+		hatched = data.Hatched,
+		stolen = data.Stolen,
+	})
+
+	local stats = player:FindFirstChild("leaderstats")
+	if stats then
+		(stats:FindFirstChild("Dragons") :: IntValue).Value = #data.Dragons;
+		(stats:FindFirstChild("Coins") :: StringValue).Value = Format.Number(data.Coins)
 	end
-	updateCarryVisual(player)
-	refreshIsland(player)
+end
+
+local function refresh(player: Player)
+	local session, data = sessions[player], DataService.Get(player)
+	if not session or not data then
+		return
+	end
+	local dragons, eggs = {}, {}
+	local hold = levelValue(data, "Locks")
+	for _, entry in data.Dragons do
+		local riding = session.ride and session.ride.uid == entry.u
+		if not riding and not isAway(player, entry.u) then
+			local offer = Rentals.Offer(book, player.UserId, entry.u)
+			table.insert(dragons, { uid = entry.u, seed = entry.s, price = offer and offer.price, minutes = offer and offer.minutes, hold = hold })
+		end
+	end
+	for _, egg in data.Eggs do
+		table.insert(eggs, { look = egg.l, readyAt = egg.r })
+	end
+	Lairs.Show(player, dragons, eggs)
 	pushState(player)
 end
 
--- Shared checks before anyone robs an island. Returns the owner's data, or nil.
-local function canRob(thief: Player, plot)
-	local owner = plot.owner
-	local ownerData = owner and DataService.Get(owner)
-	if not ownerData or owner == thief then
-		return nil
+----------------------------------------------------------------------
+-- Gaining dragons
+----------------------------------------------------------------------
+-- Ticks off the collection book. Returns whether anything was new.
+local function discover(player: Player, data: any, seed: number): boolean
+	local traits = Dragon.FromSeed(seed)
+	local kind, rarityKey = traits.body .. "_" .. traits.element, "r" .. traits.rarity
+	local isNew = not data.Book[kind]
+	if isNew or not data.Book[rarityKey] then
+		data.Book[kind] = true
+		data.Book[rarityKey] = true
+		local reward = Config.BookReward[traits.rarity]
+		data.Coins += reward
+		notify(player, `New in your book: {traits.element} {traits.body}! +{Format.Number(reward)} coins`, "gold")
 	end
-	if ownerData.Balloons < Config.StealMinBalloons then
-		notify(thief, "This island is too small to rob. Let it grow first!", "bad")
-		return nil
-	end
-	local now = os.clock()
-	if now < plot.shieldUntil then
-		notify(thief, "This island has a bubble shield for " .. math.ceil(plot.shieldUntil - now) .. "s.", "bad")
-		return nil
-	end
-	return ownerData
+	return isNew
 end
 
-local function steal(thief: Player, plot)
-	local session, data = sessions[thief], DataService.Get(thief)
-	local ownerData = canRob(thief, plot)
-	if not session or not data or not ownerData then
-		return
-	end
-	local owner = plot.owner
-	local room = capacity(thief, data) - session.carry
-	if room <= 0 then
-		notify(thief, "Your hands are full!", "bad")
-		return
-	end
-	local share = defenseValue(ownerData, "Vault")
-	local amount = math.min(room, math.max(1, math.floor(ownerData.Balloons * share)))
-	ownerData.Balloons -= amount
-	session.carry += amount
-	session.stolen[owner.UserId] = (session.stolen[owner.UserId] or 0) + amount
-	plot.shieldUntil = os.clock() + defenseValue(ownerData, "Bubble")
+local function addDragon(player: Player, data: any, seed: number, how: string)
+	table.insert(data.Dragons, { u = data.NextUid, s = seed })
+	data.NextUid += 1
+	RevealEvent:FireClient(player, seed, how, discover(player, data, seed))
+end
 
-	notify(thief, "You grabbed " .. Format.Number(amount) .. " balloons! Get home before you get bonked!", "gold")
-	notify(owner, thief.DisplayName .. " stole " .. Format.Number(amount) .. " of your balloons! Bonk them with your pillow!", "alert")
-	updateCarryVisual(thief)
-	refreshIsland(owner)
-	pushState(thief)
-	pushState(owner)
+local function hasSpace(data: any): boolean
+	return #data.Dragons < levelValue(data, "Space")
 end
 
 ----------------------------------------------------------------------
--- Monsters: tame and steal
+-- Riding
 ----------------------------------------------------------------------
-Monsters.Handlers.tame = function(player: Player, slot)
+local function dismount(player: Player)
+	local session = sessions[player]
+	if session and session.ride then
+		session.ride = nil
+		setOnCharacter(player, "RideSeed", nil)
+		refresh(player)
+	end
+end
+
+-- Returns an error message, or nil if it worked.
+local function mount(player: Player, seed: number, uid: number?): string?
+	local session = sessions[player]
+	if session.loot then
+		return "No flying while you're stealing. Run!"
+	end
+	if isDizzy(player) then
+		return "You're too dizzy to ride."
+	end
+	if os.clock() - session.lastMount < 0.5 then
+		return "Hang on a moment."
+	end
+	session.lastMount = os.clock()
+	session.ride = { seed = seed, uid = uid }
+	setOnCharacter(player, "RideSeed", seed)
+	refresh(player)
+	return nil
+end
+
+local function rideOwn(player: Player, uid: any): string?
 	local data = DataService.Get(player)
-	local speciesId = slot.speciesId
-	local species = speciesId and Config.MonstersById[speciesId]
-	if not data or not slot.anchor or not species then
+	local entry = data and findDragon(data, uid)
+	if not entry then
+		return "You don't have that dragon."
+	end
+	if Rentals.IsOut(book, player.UserId, uid) then
+		return "That dragon is out on a rental."
+	end
+	if thiefOf(player, uid) then
+		return "Somebody is running off with that dragon!"
+	end
+	return mount(player, entry.s, uid)
+end
+
+----------------------------------------------------------------------
+-- Stealing
+----------------------------------------------------------------------
+-- The stolen dragon goes back. It never left its owner's save.
+local function endHeist(thief: Player, toThief: string?, toOwner: string?)
+	local session = sessions[thief]
+	local loot = session and session.loot
+	if not loot then
 		return
 	end
-	if #data.Monsters >= Config.PenCapacity(data.PenLevel) then
-		notify(player, "Your pen is full! Upgrade it in Defense, or release a monster.", "bad")
+	session.loot = nil
+	setOnCharacter(thief, "LootSeed", nil)
+	local humanoid = humanoidOf(thief)
+	if humanoid and not humanoid:GetAttribute("Dizzy") then
+		humanoid.WalkSpeed = Config.WalkSpeed
+	end
+	if toThief then
+		notify(thief, toThief, "bad")
+	end
+	if toOwner then
+		notify(loot.owner, toOwner, "good")
+	end
+	refresh(thief)
+	refresh(loot.owner)
+end
+
+local function steal(thief: Player, owner: Player, uid: number)
+	local session, data = sessions[thief], DataService.Get(thief)
+	local ownerSession, ownerData = sessions[owner], DataService.Get(owner)
+	if not session or not data or not ownerSession or not ownerData or thief == owner or isDizzy(thief) then
 		return
 	end
-	local cost = Config.TameCost[species.rarity]
-	if data.Coins < cost then
-		notify(player, "You need " .. Format.Number(cost - data.Coins) .. " more coins to tame the " .. species.name .. ".", "bad")
+	local root, lair = rootOf(thief), Lairs.Of(owner)
+	local entry = findDragon(ownerData, uid)
+	if not root or not lair or not entry or not Lairs.IsIn(lair, root.Position) then
 		return
 	end
-	data.Coins -= cost
-	addMonster(data, speciesId)
-	data.Tamed += 1
-	Monsters.ClearWild(slot)
-	local rarity = Config.Rarities[species.rarity]
-	notify(player, "You tamed a " .. rarity.name .. " " .. species.name .. "! Everything you make is now +" .. math.floor(species.bonus * 100) .. "%", "tame:" .. species.rarity)
-	if species.rarity >= 4 then
-		broadcast(player, player.DisplayName .. " tamed a " .. rarity.name .. " " .. species.name .. "!", "gold")
+	local shield = math.ceil(ownerSession.shieldUntil - os.clock())
+	if session.loot then
+		notify(thief, "One dragon at a time!", "bad")
+	elseif session.egg then
+		notify(thief, "Your arms are full of egg. Take it home first.", "bad")
+	elseif shield > 0 then
+		notify(thief, `{owner.DisplayName}'s lair is shielded for {shield}s.`, "bad")
+	elseif #ownerData.Dragons <= 1 then
+		notify(thief, "That's their only dragon. Leave them that one!", "bad")
+	elseif isAway(owner, uid) or (ownerSession.ride and ownerSession.ride.uid == uid) then
+		notify(thief, "That dragon isn't here.", "bad")
+	elseif not hasSpace(data) then
+		notify(thief, "Your lair is full. Make space first.", "bad")
+	else
+		-- Leave them at least one dragon, however many thieves turn up.
+		local taken = 0
+		for _, other in sessions do
+			if other.loot and other.loot.owner == owner then
+				taken += 1
+			end
+		end
+		if #ownerData.Dragons - taken <= 1 then
+			notify(thief, "That's the last one left. Leave them that one!", "bad")
+			return
+		end
+		dismount(thief)
+		Rentals.Unlist(book, owner.UserId, uid)
+		session.loot = { owner = owner, uid = uid, seed = entry.s, startedAt = os.clock(), from = root.Position }
+		setOnCharacter(thief, "LootSeed", entry.s)
+		local humanoid = humanoidOf(thief)
+		if humanoid then
+			humanoid.WalkSpeed = Config.ThiefSpeed
+		end
+		local name = Dragon.FromSeed(entry.s).name
+		notify(thief, `You grabbed {name}! Run home!`, "gold")
+		notify(owner, `{thief.DisplayName} is stealing {name}! Bonk them!`, "alert")
+		refresh(owner)
+		refresh(thief)
 	end
-	refreshIsland(player)
+end
+
+local function deliver(thief: Player, position: Vector3)
+	local session, data = sessions[thief], DataService.Get(thief)
+	local loot = session.loot :: Loot
+	local owner = loot.owner
+	local ownerData = DataService.Get(owner)
+	local entry, index = nil, nil
+	if ownerData then
+		entry, index = findDragon(ownerData, loot.uid)
+	end
+	if not data or not ownerData or not entry or #ownerData.Dragons <= 1 or not hasSpace(data) then
+		endHeist(thief, "The dragon wriggled free.", nil)
+		return
+	end
+	-- Nobody runs this fast: it's a cheat, not a heist.
+	local flat = (position - loot.from) * Vector3.new(1, 0, 1)
+	if os.clock() - loot.startedAt < flat.Magnitude / (Config.ThiefSpeed * 2) then
+		endHeist(thief, "The dragon wriggled free.", nil)
+		return
+	end
+	table.remove(ownerData.Dragons, index :: number)
+	session.loot = nil
+	setOnCharacter(thief, "LootSeed", nil)
+	local humanoid = humanoidOf(thief)
+	if humanoid then
+		humanoid.WalkSpeed = Config.WalkSpeed
+	end
+	data.Stolen += 1
+	addDragon(thief, data, entry.s, "stolen")
+	local ownerSession = sessions[owner]
+	if ownerSession then
+		ownerSession.shieldUntil = os.clock() + Config.ShieldSeconds[ownerData.Levels.Locks]
+	end
+	local name = Dragon.FromSeed(entry.s).name
+	notify(owner, `{thief.DisplayName} got away with {name}. Go and steal it back!`, "alert")
+	broadcast(`{thief.DisplayName} stole {name} from {owner.DisplayName}!`, "info", owner)
+	refresh(thief)
+	refresh(owner)
+	task.spawn(DataService.Save, thief)
+	task.spawn(DataService.Save, owner)
+end
+
+----------------------------------------------------------------------
+-- Eggs
+----------------------------------------------------------------------
+local function dropEgg(player: Player)
+	local session, root = sessions[player], rootOf(player)
+	local egg = session and session.egg
+	if not egg then
+		return
+	end
+	session.egg = nil
+	setOnCharacter(player, "EggLook", nil)
+	if root then
+		Eggs.Drop(egg, root.Position)
+	end
+end
+
+Eggs.OnPickUp = function(player: Player, egg: Eggs.Egg): boolean
+	local session = sessions[player]
+	if not session or isDizzy(player) then
+		return false
+	end
+	if session.loot then
+		notify(player, "Your arms are full of dragon!", "bad")
+		return false
+	end
+	if session.egg then
+		notify(player, "You can only carry one egg. Take it home!", "bad")
+		return false
+	end
+	session.egg = egg
+	setOnCharacter(player, "EggLook", egg.l)
+	notify(player, "Got an egg! Take it to a nest in your lair.", "gold")
+	pushState(player)
+	return true
+end
+
+local function nestEgg(player: Player)
+	local session, data = sessions[player], DataService.Get(player)
+	local egg = session.egg
+	if not egg or not data then
+		return
+	end
+	if #data.Eggs >= levelValue(data, "Nests") then
+		if os.clock() - session.full > 6 then
+			session.full = os.clock()
+			notify(player, "All your nests are full. Hatch one or buy another nest.", "bad")
+		end
+		return
+	end
+	session.egg = nil
+	setOnCharacter(player, "EggLook", nil)
+	local seconds = Config.Biomes[egg.t].hatchSeconds
+	table.insert(data.Eggs, { s = egg.s, l = egg.l, t = egg.t, r = os.time() + seconds })
+	notify(player, `Egg on the nest! Ready in {seconds} seconds.`, "good")
+	refresh(player)
+end
+
+local function hatch(player: Player, index: number)
+	local data = DataService.Get(player)
+	local egg = data and data.Eggs[index]
+	if not egg then
+		return
+	end
+	if os.time() < egg.r then
+		notify(player, `Not ready yet: {egg.r - os.time()}s to go.`, "bad")
+	elseif not hasSpace(data) then
+		notify(player, "Your lair is full. Release a dragon or buy a bigger lair.", "bad")
+	else
+		table.remove(data.Eggs, index)
+		data.Hatched += 1
+		addDragon(player, data, egg.s, "hatched")
+		local traits = Dragon.FromSeed(egg.s)
+		if traits.rarity >= 5 then
+			broadcast(`{player.DisplayName} hatched a {Dragon.Rarities[traits.rarity].name} dragon: {traits.name}!`, "gold", player)
+		end
+		refresh(player)
+	end
+end
+
+----------------------------------------------------------------------
+-- Taming
+----------------------------------------------------------------------
+Wild.OnTame = function(player: Player, seed: number): boolean
+	local session, data = sessions[player], DataService.Get(player)
+	if not session or not data or isDizzy(player) then
+		return false
+	end
+	local traits = Dragon.FromSeed(seed)
+	local cost, power = Config.TameCost[traits.rarity], Config.TamePower(traits.power)
+	if not session.ride then
+		notify(player, "Wild dragons only trust dragon riders. Ride up to it!", "bad")
+	elseif Dragon.FromSeed(session.ride.seed).power < power then
+		notify(player, `It isn't impressed. Ride a dragon with {power} power or more (you could rent one).`, "bad")
+	elseif data.Coins < cost then
+		notify(player, `You need {Format.Number(cost)} coins to tame this one.`, "bad")
+	elseif not hasSpace(data) then
+		notify(player, "Your lair is full. Make space first.", "bad")
+	else
+		data.Coins -= cost
+		addDragon(player, data, seed, "tamed")
+		refresh(player)
+		return true
+	end
+	return false
+end
+
+----------------------------------------------------------------------
+-- Renting
+----------------------------------------------------------------------
+local function rentalOver(rental: Rentals.Rental, message: string)
+	local renter = Players:GetPlayerByUserId(rental.renterId)
+	local name = Dragon.FromSeed(rental.seed).name
+	local session = renter and sessions[renter]
+	if renter and session then
+		notify(renter, string.format(message, name), "info")
+		if session.ride and not session.ride.uid then
+			dismount(renter)
+		end
+		pushState(renter)
+	end
+	local owner = rental.ownerId and Players:GetPlayerByUserId(rental.ownerId)
+	if owner and sessions[owner] then
+		notify(owner, `{name} is back from its rental.`, "good")
+		refresh(owner)
+	end
+end
+
+local function startRental(player: Player, rental: Rentals.Rental)
+	local name = Dragon.FromSeed(rental.seed).name
+	local minutes = math.floor((rental.endsAt - os.time()) / 60 + 0.5)
+	-- Hop straight on if they can.
+	local problem = mount(player, rental.seed, nil)
+	notify(player, if problem then `{name} is yours for {minutes} minutes!` else `You're flying {name} for {minutes} minutes!`, "gold")
 	pushState(player)
 end
 
-Monsters.Handlers.steal = function(thief: Player, plot, monsterId: number)
-	local session = sessions[thief]
-	local ownerData = canRob(thief, plot)
-	if not session or not ownerData then
-		return
+-- Returns an error message, or nil if it worked.
+local function rentFromPlayer(renter: Player, ownerId: any, uid: any, expected: any): string?
+	local session, data = sessions[renter], DataService.Get(renter)
+	if type(ownerId) ~= "number" or type(uid) ~= "number" or (expected ~= nil and type(expected) ~= "number") then
+		return "That didn't work."
 	end
-	if session.carryMonster then
-		notify(thief, "You can only carry one monster at a time!", "bad")
-		return
+	local owner = Players:GetPlayerByUserId(ownerId)
+	local ownerData = owner and DataService.Get(owner)
+	local entry = ownerData and findDragon(ownerData, uid)
+	if not session or not data or not owner or not ownerData or not entry then
+		return "That dragon isn't for rent any more."
 	end
-	local index = nil
-	for i, monster in ownerData.Monsters do
-		if monster.id == monsterId then
-			index = i
-		end
+	local ownerSession = sessions[owner]
+	if session.loot then
+		return "Finish your heist first!"
 	end
-	if not index then
-		return
+	if thiefOf(owner, uid) then
+		return "That dragon is being stolen!"
 	end
-	local monster = table.remove(ownerData.Monsters, index)
-	local owner = plot.owner
-	session.carryMonster = { s = monster.s, from = owner.UserId }
-	plot.shieldUntil = os.clock() + defenseValue(ownerData, "Bubble")
+	local offer = Rentals.Offer(book, ownerId, uid)
+	local rental, message = Rentals.Rent(book, renter.UserId, ownerId, uid, entry.s, os.time(), data.Coins, expected)
+	if not rental or not offer then
+		return message
+	end
+	data.Coins -= offer.price
+	ownerData.Coins += offer.price
+	ownerData.RentEarned += offer.price
+	if ownerSession and ownerSession.ride and ownerSession.ride.uid == uid then
+		dismount(owner)
+	end
+	notify(owner, `{renter.DisplayName} rented {Dragon.FromSeed(entry.s).name}: +{Format.Number(offer.price)} coins!`, "gold")
+	startRental(renter, rental)
+	refresh(owner)
+	return nil
+end
 
-	local species = Config.MonstersById[monster.s]
-	local name = species and species.name or "monster"
-	notify(thief, "You grabbed the " .. name .. "! Get it home before you get bonked!", "gold")
-	notify(owner, thief.DisplayName .. " stole your " .. name .. "! Bonk them to bring it back!", "alert")
-	updateCarryVisual(thief)
-	refreshIsland(owner)
-	pushState(thief)
-	pushState(owner)
+local function rentFromStable(player: Player, slot: any): string?
+	local session, data = sessions[player], DataService.Get(player)
+	local offer = type(slot) == "number" and Wild.Stable[slot]
+	if not session or not data or not offer then
+		return "That stall is empty."
+	end
+	if session.loot then
+		return "Finish your heist first!"
+	end
+	local rental, message = Rentals.RentStable(book, player.UserId, offer.seed, offer.price, os.time(), data.Coins)
+	if not rental then
+		return message
+	end
+	data.Coins -= offer.price
+	startRental(player, rental)
+	return nil
 end
 
 ----------------------------------------------------------------------
--- Pillow
+-- Bonking
 ----------------------------------------------------------------------
-local pillowTemplate = Instance.new("Tool")
-pillowTemplate.Name = "Pillow"
-pillowTemplate.CanBeDropped = false
-pillowTemplate.ToolTip = "Bonk thieves to make them drop what they stole"
 do
+	pillowTemplate = Instance.new("Tool")
+	pillowTemplate.Name = "Pillow"
+	pillowTemplate.ToolTip = "Bonk thieves and egg carriers"
+	pillowTemplate.CanBeDropped = false
+	pillowTemplate.GripPos = Vector3.new(0, -1.2, 0)
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
-	handle.Size = Vector3.new(1, 2.6, 1.6)
-	handle.Material = Enum.Material.Fabric
+	handle.Size = Vector3.new(2, 3.2, 1)
 	handle.Color = Color3.fromRGB(250, 245, 255)
+	handle.Material = Enum.Material.Fabric
 	handle.CanCollide = false
 	handle.Massless = true
 	local mesh = Instance.new("SpecialMesh")
@@ -472,16 +620,20 @@ do
 	handle.Parent = pillowTemplate
 end
 
-local function setDizzy(humanoid: Humanoid, seconds: number)
+local function makeDizzy(player: Player)
+	local humanoid = humanoidOf(player)
+	if not humanoid then
+		return
+	end
+	local jumpHeight, jumpPower = humanoid.JumpHeight, humanoid.JumpPower
 	humanoid:SetAttribute("Dizzy", true)
-	local walk, jumpHeight, jumpPower = humanoid.WalkSpeed, humanoid.JumpHeight, humanoid.JumpPower
 	humanoid.WalkSpeed = 0
 	humanoid.JumpHeight = 0
 	humanoid.JumpPower = 0
-	task.delay(seconds, function()
+	task.delay(Config.DizzySeconds, function()
 		if humanoid.Parent then
 			humanoid:SetAttribute("Dizzy", nil)
-			humanoid.WalkSpeed = walk
+			humanoid.WalkSpeed = Config.WalkSpeed
 			humanoid.JumpHeight = jumpHeight
 			humanoid.JumpPower = jumpPower
 		end
@@ -489,562 +641,424 @@ local function setDizzy(humanoid: Humanoid, seconds: number)
 end
 
 local function bonk(player: Player, tool: Tool)
-	local session = sessions[player]
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not session or not root or not humanoid or humanoid:GetAttribute("Dizzy") then
+	local session, root = sessions[player], rootOf(player)
+	if not session or not root or isDizzy(player) or os.clock() - session.lastBonk < Config.PillowCooldown then
 		return
 	end
-	local now = os.clock()
-	if now - session.lastBonk < Config.PillowCooldown then
-		return
-	end
-	session.lastBonk = now
+	session.lastBonk = os.clock()
 
 	-- The default Animate script plays a swing when it sees this.
-	local anim = Instance.new("StringValue")
-	anim.Name = "toolanim"
-	anim.Value = "Slash"
-	anim.Parent = tool
+	local swing = Instance.new("StringValue")
+	swing.Name = "toolanim"
+	swing.Value = "Slash"
+	swing.Parent = tool
 	task.delay(0.5, function()
-		anim:Destroy()
+		swing:Destroy()
 	end)
 
-	-- Hit the closest player in front of us.
-	local best, bestDistance = nil, Config.PillowRange
-	for _, other in Players:GetPlayers() do
-		local otherRoot = other ~= player and other.Character and other.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if otherRoot and not Flight.IsFlying(other) then
+	-- Whoever is closest and roughly in front of us.
+	local target, best = nil, math.huge
+	for other, otherSession in sessions do
+		local otherRoot = rootOf(other)
+		if other ~= player and otherRoot and not isDizzy(other) then
 			local offset = otherRoot.Position - root.Position
 			local distance = offset.Magnitude
-			if distance < bestDistance and root.CFrame.LookVector:Dot(offset.Unit) > 0.2 then
-				best, bestDistance = other, distance
+			local range = if session.ride or otherSession.ride then Config.RiderPillowRange else Config.PillowRange
+			if distance < range and distance < best and (distance < 3 or root.CFrame.LookVector:Dot(offset.Unit) > 0) then
+				target, best = other, distance
 			end
 		end
 	end
-	if not best then
+	if not target then
 		return
 	end
-	local targetHumanoid = best.Character:FindFirstChildOfClass("Humanoid")
-	if not targetHumanoid or targetHumanoid:GetAttribute("Dizzy") then
-		return
-	end
-	setDizzy(targetHumanoid, Config.DizzySeconds)
-	local dropped, stolen, hadMonster = dropCarry(best)
-	local lost = {}
-	if dropped > 0 then
-		table.insert(lost, Format.Number(dropped) .. " balloons")
-	end
-	if hadMonster then
-		table.insert(lost, "a monster")
-	end
-	notify(best, "BONK! " .. (#lost > 0 and ("You dropped " .. table.concat(lost, " and ") .. ".") or "You're dizzy!"), "bonked")
-	if stolen > 0 or hadMonster then
+
+	local victim = sessions[target]
+	local loot, egg = victim.loot, victim.egg
+	makeDizzy(target)
+	dismount(target)
+	dropEgg(target)
+	if loot then
+		local name = Dragon.FromSeed(loot.seed).name
+		endHeist(target, `BONK! {name} got away and flew home.`, `{player.DisplayName} saved {name}!`)
 		local data = DataService.Get(player)
-		local reward = stolen + (hadMonster and 100 or 0)
 		if data then
-			data.Bonks += 1
-			data.Coins += reward
+			data.Coins += Config.BonkReward
 		end
-		notify(player, "BONK! You stopped a thief: +" .. Format.Number(reward) .. " coins", "bonk")
+		notify(player, `BONK! You stopped a thief: +{Config.BonkReward} coins`, "bonk")
 	else
-		notify(player, "BONK!", "bonk")
+		notify(target, if egg then "BONK! You dropped your egg!" else "BONK! You're dizzy!", "bonked")
+		notify(player, if egg then "BONK! They dropped an egg!" else "BONK!", "bonk")
 	end
+	pushState(target)
 	pushState(player)
 end
 
 ----------------------------------------------------------------------
--- Travel
+-- Wiring up prompts
 ----------------------------------------------------------------------
-local function homeCFrame(player: Player): CFrame
-	local session = sessions[player]
-	if session and session.plot and session.plot.model then
-		return Islands.LandingCFrame(session.plot)
+local function sayIfBad(player: Player, problem: string?)
+	if problem then
+		notify(player, problem, "bad")
 	end
-	return Islands.HubLandingCFrame()
 end
 
-local function flyTo(player: Player, getTarget: () -> CFrame)
-	local session = sessions[player]
-	if not session or Flight.IsFlying(player) or os.clock() - session.lastArrive < 2 then
-		return false
+Lairs.OnSteal = steal
+Lairs.OnHatch = hatch
+Lairs.OnRide = function(player, uid)
+	if sessions[player] then
+		sayIfBad(player, rideOwn(player, uid))
 	end
-	return Flight.Fly(player, getTarget, function()
-		session.lastArrive = os.clock()
-	end)
 end
-
-Islands.Handlers.hubPad = function(player, plot)
-	flyTo(player, function()
-		return if plot.model then Islands.LandingCFrame(plot) else Islands.HubLandingCFrame()
-	end)
+Lairs.OnRent = function(player, owner, uid)
+	sayIfBad(player, rentFromPlayer(player, owner.UserId, uid, nil))
 end
-
-local function toHub(player)
-	local landing = Islands.HubLandingCFrame()
-	flyTo(player, function()
-		return landing
-	end)
-end
-Islands.Handlers.islandPad = toHub
-Islands.Handlers.wildPad = toHub
-
-Islands.Handlers.cloudSea = function(player)
-	local session = sessions[player]
-	local character = player.Character
-	if not session or not character or os.clock() - session.lastFall < 1 then
-		return
-	end
-	session.lastFall = os.clock()
-	local dropped, _, hadMonster = dropCarry(player)
-	character:PivotTo(homeCFrame(player))
-	notify(player, "Whoops, you fell!" .. ((dropped > 0 or hadMonster) and " You dropped what you were carrying." or ""), "bad")
+Wild.OnRentStable = function(player, slot)
+	sayIfBad(player, rentFromStable(player, slot))
 end
 
 ----------------------------------------------------------------------
--- Clicking the big PUMP! button (rate-limited on the server)
+-- Requests from the HUD. Each returns an error message, or nil if it worked.
 ----------------------------------------------------------------------
-ClickEvent.OnServerEvent:Connect(function(player)
-	local session, data = sessions[player], DataService.Get(player)
-	if not session or not data then
-		return
-	end
-	local now = os.clock()
-	local max = Config.MaxClicksPerSecond
-	session.clickTokens = math.min(max, session.clickTokens + (now - session.lastClick) * max)
-	session.lastClick = now
-	if session.clickTokens < 1 then
-		return -- faster than any human: ignored
-	end
-	session.clickTokens -= 1
-	data.Balloons += clickPower(data)
-	data.BestBalloons = math.max(data.BestBalloons, data.Balloons)
-	session.clicked = true
-end)
+local actions: { [string]: (Player, any, any, any) -> string? } = {}
 
-----------------------------------------------------------------------
--- Requests from the client
-----------------------------------------------------------------------
-local actions = {}
-
-function actions.BuyProducer(_player, data, producerId)
-	local producer = nil
-	for _, p in Config.Producers do
-		if p.id == producerId then
-			producer = p
-		end
-	end
-	if not producer then
-		return false
-	end
-	local owned = data.Producers[producer.id] or 0
-	local cost = Config.ProducerCost(producer, owned)
-	if data.Coins < cost then
-		return false, "Not enough coins."
-	end
-	data.Coins -= cost
-	data.Producers[producer.id] = owned + 1
-	return true, "Bought a " .. producer.name .. "!"
+function actions.Ready(player)
+	refresh(player)
+	return nil
 end
 
-function actions.BuyClick(_player, data)
-	if data.ClickLevel >= Config.MaxClickLevel then
-		return false, "Your pumping arm is maxed out!"
-	end
-	local cost = Config.ClickUpgradeCost(data.ClickLevel)
-	if data.Coins < cost then
-		return false, "Not enough coins."
-	end
-	data.Coins -= cost
-	data.ClickLevel += 1
-	return true, "Click Power doubled!"
+function actions.Ride(player, uid)
+	return rideOwn(player, uid)
 end
 
-function actions.BuyHands(_player, data)
-	local nextHands = Config.Hands[data.HandsLevel + 1]
-	if not nextHands then
-		return false, "You can't carry any more!"
+function actions.RideRental(player)
+	local rental = Rentals.Of(book, player.UserId)
+	if not rental then
+		return "You don't have a rental."
 	end
-	if data.Coins < nextHands.cost then
-		return false, "Not enough coins."
-	end
-	data.Coins -= nextHands.cost
-	data.HandsLevel += 1
-	return true, "Upgraded to the " .. nextHands.name .. "!"
+	return mount(player, rental.seed, nil)
 end
 
-function actions.BuyPen(_player, data)
-	local nextPen = Config.Pens[data.PenLevel + 1]
-	if not nextPen then
-		return false, "Your pen is as big as it gets!"
-	end
-	if data.Coins < nextPen.cost then
-		return false, "Not enough coins."
-	end
-	data.Coins -= nextPen.cost
-	data.PenLevel += 1
-	return true, "Upgraded to the " .. nextPen.name .. "!"
+function actions.Land(player)
+	dismount(player)
+	return nil
 end
 
-function actions.BuyDefense(player, data, key)
-	local defense = type(key) == "string" and Config.DefenseByKey[key]
-	if not defense then
-		return false
+function actions.Hatch(player, index)
+	if type(index) == "number" then
+		hatch(player, index)
 	end
-	local level = data.Defense[key] or 1
-	local cost = defense.costs[level + 1]
-	if not cost then
-		return false, "Your " .. defense.name .. " is maxed out!"
-	end
-	if data.Coins < cost then
-		return false, "Not enough coins."
-	end
-	data.Coins -= cost
-	data.Defense[key] = level + 1
-	refreshIsland(player)
-	return true, defense.name .. " upgraded!"
+	return nil
 end
 
-function actions.ReleaseMonster(player, data, monsterId)
-	if type(monsterId) ~= "number" then
-		return false
-	end
-	for i, monster in data.Monsters do
-		if monster.id == monsterId then
-			table.remove(data.Monsters, i)
-			refreshIsland(player)
-			local species = Config.MonstersById[monster.s]
-			return true, "Bye bye, " .. (species and species.name or "monster") .. "! It flew back to the wild."
-		end
-	end
-	return false
-end
-
-function actions.GoHome(player, _data)
-	local session = sessions[player]
-	if isThief(session) then
-		return false, "Thieves can't fly straight home! Use a To Hub pad, then your launcher."
-	end
-	local now = os.clock()
-	if now - session.lastHome < Config.HomeCooldown then
-		return false, "Wait " .. math.ceil(Config.HomeCooldown - (now - session.lastHome)) .. "s to fly home again."
-	end
-	session.lastHome = now
-	flyTo(player, function()
-		return homeCFrame(player)
-	end)
-	return true
-end
-
-function actions.Travel(player, _data, target)
-	local session = sessions[player]
-	if type(target) ~= "table" or type(target.index) ~= "number" then
-		return false
-	end
-	if isThief(session) then
-		return false, "Thieves can't use Travel! Use a To Hub pad, then your launcher."
-	end
-	local now = os.clock()
-	if now - session.lastTravel < Config.TravelCooldown then
-		return false, "Wait " .. math.ceil(Config.TravelCooldown - (now - session.lastTravel)) .. "s to travel again."
-	end
-	local getTarget
-	if target.kind == "wild" then
-		local wild = Islands.Wild()[target.index]
-		if not wild then
-			return false
-		end
-		getTarget = function()
-			return Islands.WildLandingCFrame(wild)
-		end
-	elseif target.kind == "plot" then
-		local plot = Islands.All()[target.index]
-		if not plot or not plot.owner then
-			return false
-		end
-		getTarget = function()
-			return if plot.model then Islands.LandingCFrame(plot) else Islands.HubLandingCFrame()
-		end
-	elseif target.kind == "hub" then
-		local landing = Islands.HubLandingCFrame()
-		getTarget = function()
-			return landing
-		end
-	else
-		return false
-	end
-	session.lastTravel = now
-	flyTo(player, getTarget)
-	return true
-end
-
-local function revealCrate(player: Player, data)
-	local skinId, rarity, isNew, refund = Crates.Open(data)
-	RevealEvent:FireClient(player, skinId, rarity, isNew, refund)
-	if rarity >= 4 then
-		local skin = Config.SkinsById[skinId]
-		broadcast(player, player.DisplayName .. " unboxed a " .. Config.Rarities[rarity].name .. " " .. skin.name .. " skin!", "gold")
-	end
-end
-
-function actions.OpenCrate(player, data)
-	if Crates.IsRestricted(player) then
-		return false, "Mystery Crates aren't available where you live. Try the Daily Shop!"
-	end
-	if data.Coins < Config.CrateCoinCost then
-		return false, "You need " .. Format.Number(Config.CrateCoinCost) .. " coins."
-	end
-	data.Coins -= Config.CrateCoinCost
-	revealCrate(player, data)
-	return true
-end
-
-function actions.EquipSkin(player, data, skinId)
-	if type(skinId) ~= "string" or not data.Skins[skinId] or not Config.SkinsById[skinId] then
-		return false
-	end
-	data.EquippedSkin = skinId
-	refreshIsland(player)
-	updateCarryVisual(player)
-	return true, "Equipped " .. Config.SkinsById[skinId].name .. "!"
-end
-
-function actions.RerollShop(_player, data)
-	local today = Crates.Today()
-	if data.FreeRerollDay ~= today then
-		data.FreeRerollDay = today
-	elseif data.Coins >= Config.ShopRerollCost then
-		data.Coins -= Config.ShopRerollCost
-	else
-		return false, "Rerolls cost " .. Config.ShopRerollCost .. " coins."
-	end
-	Crates.RerollShop(data)
-	return true, "New skins in the shop!"
-end
-
-function actions.BuyOffer(_player, data, index)
-	if type(index) ~= "number" then
-		return false
-	end
-	local skinId = data.ShopOffers[index]
-	if not skinId or not Config.SkinsById[skinId] then
-		return false
-	end
-	if data.Skins[skinId] then
-		return false, "You already own this skin."
-	end
-	local price = Crates.ShopPrice(skinId)
-	if data.Coins < price then
-		return false, "Not enough coins."
-	end
-	data.Coins -= price
-	data.Skins[skinId] = true
-	return true, "You bought " .. Config.SkinsById[skinId].name .. "! Equip it in Skins."
-end
-
-RequestFunction.OnServerInvoke = function(player: Player, action, arg)
-	local session = sessions[player]
+function actions.Offer(player, uid, price, minutes)
 	local data = DataService.Get(player)
-	local handler = type(action) == "string" and actions[action]
-	if not session or not data or not handler then
-		return { ok = false }
+	if not findDragon(data, uid) then
+		return "You don't have that dragon."
 	end
+	if thiefOf(player, uid) then
+		return "Somebody is running off with that dragon!"
+	end
+	local ok, message = Rentals.List(book, player.UserId, uid, price, minutes)
+	if not ok then
+		return message
+	end
+	refresh(player)
+	return nil
+end
+
+function actions.Unoffer(player, uid)
+	if type(uid) == "number" then
+		Rentals.Unlist(book, player.UserId, uid)
+		refresh(player)
+	end
+	return nil
+end
+
+function actions.RentPlayer(player, ownerId, uid, expected)
+	return rentFromPlayer(player, ownerId, uid, expected)
+end
+
+function actions.RentStable(player, slot, seed)
+	local offer = type(slot) == "number" and Wild.Stable[slot]
+	if offer and offer.seed ~= seed then
+		return "The stable just changed its dragons. Have another look!"
+	end
+	return rentFromStable(player, slot)
+end
+
+function actions.GiveBack(player)
+	local rental = Rentals.End(book, player.UserId)
+	if rental then
+		rentalOver(rental, "You gave %s back.")
+	end
+	return nil
+end
+
+function actions.Release(player, uid)
+	local session, data = sessions[player], DataService.Get(player)
+	local entry, index = findDragon(data, uid)
+	if not entry then
+		return "You don't have that dragon."
+	end
+	if #data.Dragons <= 1 then
+		return "You can't release your last dragon."
+	end
+	if isAway(player, uid) then
+		return "That dragon isn't home."
+	end
+	if session.ride and session.ride.uid == uid then
+		return "Hop off it first!"
+	end
+	Rentals.Unlist(book, player.UserId, uid)
+	table.remove(data.Dragons, index :: number)
+	local value = Config.ReleaseValue(Dragon.FromSeed(entry.s).income)
+	data.Coins += value
+	notify(player, `{Dragon.FromSeed(entry.s).name} flew off and left you {Format.Number(value)} coins.`, "good")
+	refresh(player)
+	return nil
+end
+
+function actions.Upgrade(player, key)
+	local data = DataService.Get(player)
+	local upgrade = type(key) == "string" and (Config.Upgrades :: any)[key]
+	if not upgrade then
+		return "That didn't work."
+	end
+	local level = data.Levels[key]
+	local cost = upgrade.cost[level + 1]
+	if not cost then
+		return "That's as good as it gets!"
+	end
+	if data.Coins < cost then
+		return `You need {Format.Number(cost)} coins.`
+	end
+	data.Coins -= cost
+	data.Levels[key] = level + 1
+	notify(player, `{upgrade.name}: now {upgrade.values[level + 1]} {upgrade.unit}!`, "good")
+	refresh(player)
+	return nil
+end
+
+function actions.GoHome(player)
+	local session, lair, root = sessions[player], Lairs.Of(player), rootOf(player)
+	if session.loot then
+		return "Thieves have to run home!"
+	end
+	if session.egg then
+		return "You have to carry the egg home yourself!"
+	end
+	if lair and root and player.Character then
+		dismount(player)
+		player.Character:PivotTo(lair.spawn.CFrame + Vector3.new(0, 4, 0))
+	end
+	return nil
+end
+
+RequestFunction.OnServerInvoke = function(player: Player, action: any, a: any, b: any, c: any)
+	local session = sessions[player]
+	if not session or not DataService.Get(player) or type(action) ~= "string" then
+		return "Still loading. Try again in a second."
+	end
+	-- At most 6 requests a second, with bursts of 12.
 	local now = os.clock()
-	if now - session.lastRequest < 0.1 then
-		return { ok = false }
+	session.tokens = math.min(12, session.tokens + (now - session.tokensAt) * 6)
+	session.tokensAt = now
+	if session.tokens < 1 then
+		return "Slow down a little!"
 	end
-	session.lastRequest = now
-	local ok, message = handler(player, data, arg)
-	pushState(player)
-	return { ok = ok, message = message }
+	session.tokens -= 1
+	local run = actions[action]
+	return if run then run(player, a, b, c) else "That didn't work."
 end
 
--- The client asks for a fresh state when its UI first loads.
-StateEvent.OnServerEvent:Connect(function(player)
-	local session = sessions[player]
-	if session and os.clock() - session.lastStateRequest > 2 then
-		session.lastStateRequest = os.clock()
-		pushState(player)
-	end
-end)
+----------------------------------------------------------------------
+-- Players coming and going
+----------------------------------------------------------------------
+-- Whatever they were holding is dropped: they died, or they're leaving.
+local function letGo(player: Player)
+	endHeist(player, "The dragon flew home.", "Your dragon got away and flew home!")
+	dropEgg(player)
+	dismount(player)
+end
 
-----------------------------------------------------------------------
--- Players
-----------------------------------------------------------------------
 local function onCharacter(player: Player, character: Model)
-	local root = character:WaitForChild("HumanoidRootPart", 10)
-	if not root then
+	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
+	if not humanoid then
 		return
 	end
-	task.wait() -- let the spawn finish before moving them
-	character:PivotTo(homeCFrame(player))
-
-	local backpack = player:WaitForChild("Backpack", 10)
-	if backpack and not backpack:FindFirstChild("Pillow") and not character:FindFirstChild("Pillow") then
-		local pillow = pillowTemplate:Clone()
-		pillow.Activated:Connect(function()
-			bonk(player, pillow)
-		end)
-		pillow.Parent = backpack
-	end
-	-- Falling or resetting drops what you're carrying.
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		humanoid.Died:Connect(function()
-			dropCarry(player)
+	humanoid.WalkSpeed = Config.WalkSpeed
+	pillowTemplate:Clone().Parent = player:WaitForChild("Backpack")
+	local handled = false
+	local function died()
+		if handled then
+			return
+		end
+		handled = true
+		letGo(player)
+		task.delay(3, function()
+			if player.Parent and sessions[player] and player.Character == character then
+				player:LoadCharacterAsync()
+			end
 		end)
 	end
+	humanoid.Died:Connect(died)
+	character.ChildAdded:Connect(function(child)
+		if child:IsA("Tool") and not child:GetAttribute("Wired") then
+			child:SetAttribute("Wired", true)
+			child.Activated:Connect(function()
+				bonk(player, child)
+			end)
+		end
+	end)
 end
 
-local function onPlayerAdded(player: Player)
-	sessions[player] = {
-		plot = nil,
-		carry = 0,
-		stolen = {},
-		carryMonster = nil,
-		lastBonk = 0,
-		lastHome = -100,
-		lastTravel = -100,
-		lastArrive = 0,
-		lastFall = 0,
-		lastRequest = 0,
-		lastStateRequest = 0,
-		lastFullWarning = 0,
-		lastStealAlert = 0,
-		clickTokens = Config.MaxClicksPerSecond,
-		lastClick = os.clock(),
-		clicked = false,
-		productionProgress = 0,
-	}
-	local session = sessions[player]
+local ready = false
 
+local function onJoin(player: Player)
+	while not ready do
+		task.wait(0.2)
+	end
+	local lair = Lairs.Claim(player)
+	if not lair then
+		player:Kick("Every lair is taken on this server. Please join another one!")
+		return
+	end
 	local data = DataService.Load(player)
-	if not data or not player.Parent then
+	if not data then
+		Lairs.Release(player)
 		return
 	end
-	Monetization.LoadPasses(player)
-	task.spawn(Crates.LoadPolicy, player)
-	Crates.EnsureShop(data)
 
-	local plot = Islands.Claim(player)
-	if not plot then
-		player:Kick("This server is full. Please join another one!")
-		return
+	local now = os.time()
+	if not data.Started then
+		data.Started = true
+		data.Coins = Config.StartCoins
 	end
-	session.plot = plot
-	plot.monsterKey = nil
-
-	plot.tiePrompt.Triggered:Connect(function(who)
-		if who == player then
-			tie(player)
-		end
-	end)
-	plot.stealPrompt.Triggered:Connect(function(who)
-		if who ~= player then
-			steal(who, plot)
-		end
-	end)
-	plot.stealPrompt.PromptButtonHoldBegan:Connect(function(who)
-		local now = os.clock()
-		if who ~= player and now - session.lastStealAlert > 5 then
-			session.lastStealAlert = now
-			notify(player, who.DisplayName .. " is trying to rob your island! Go bonk them!", "alert")
-		end
-	end)
-
-	-- Pumps kept going (at half speed) while they were away.
-	if data.LastSeen > 0 then
-		local away = math.clamp(os.time() - data.LastSeen, 0, Config.OfflineCapSeconds)
-		local made = math.floor(production(player, data) * away * Config.OfflineRate)
-		if made > 0 then
-			data.Balloons += made
-			task.delay(3, notify, player, "While you were away, your pumps made " .. Format.Number(made) .. " balloons!", "gold")
-		end
+	-- Everyone always has a dragon, or an egg about to become one.
+	if #data.Dragons == 0 and #data.Eggs == 0 then
+		local egg = Eggs.New(1)
+		egg.s = Dragon.NewSeed(2, Eggs.Random(0, Dragon.MaxBase))
+		table.insert(data.Eggs, { s = egg.s, l = egg.l, t = egg.t, r = now + 8 })
 	end
-	data.LastSeen = os.time()
 
-	local leaderstats = Instance.new("Folder")
-	leaderstats.Name = "leaderstats"
-	local balloons = Instance.new("NumberValue")
-	balloons.Name = "Balloons"
-	balloons.Parent = leaderstats
-	local coins = Instance.new("NumberValue")
+	sessions[player] = {
+		shieldUntil = os.clock() + Config.JoinShieldSeconds,
+		lastBonk = 0, lastMount = 0, tokens = 12, tokensAt = os.clock(), full = 0,
+	}
+
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	local dragons = Instance.new("IntValue")
+	dragons.Name = "Dragons"
+	dragons.Parent = stats
+	local coins = Instance.new("StringValue")
 	coins.Name = "Coins"
-	coins.Parent = leaderstats
-	leaderstats.Parent = player
+	coins.Parent = stats
+	stats.Parent = player
 
-	refreshIsland(player)
-	pushState(player)
+	if data.LastSeen > 0 then
+		local away = math.clamp(now - data.LastSeen, 0, Config.OfflineHours * 3600)
+		local earned = math.floor(incomeOf(player, data) * away * Config.OfflineRate)
+		if earned > 0 and away > 60 then
+			data.Coins += earned
+			notify(player, `Your dragons made {Format.Number(earned)} coins while you were away!`, "gold")
+		end
+	end
 
 	player.CharacterAdded:Connect(function(character)
 		onCharacter(player, character)
 	end)
-	if player.Character then
-		task.spawn(onCharacter, player, player.Character)
+	player:LoadCharacterAsync()
+	refresh(player)
+end
+
+local function onLeave(player: Player)
+	local data = DataService.Get(player)
+	if sessions[player] then
+		letGo(player)
+		-- Anyone mid-heist on this player loses the dragon back to them.
+		for thief, session in sessions do
+			if session.loot and session.loot.owner == player then
+				endHeist(thief, `{player.DisplayName} left, and took the dragon with them.`, nil)
+			end
+		end
+		local rental = Rentals.End(book, player.UserId)
+		sessions[player] = nil
+		if rental then
+			rentalOver(rental, "")
+		end
+		Rentals.ForgetOwner(book, player.UserId)
 	end
+	if data then
+		data.LastSeen = os.time()
+	end
+	Lairs.Release(player)
+	DataService.Close(player)
 end
 
-Players.PlayerAdded:Connect(onPlayerAdded)
+Players.PlayerAdded:Connect(onJoin)
+Players.PlayerRemoving:Connect(onLeave)
 for _, player in Players:GetPlayers() do
-	task.spawn(onPlayerAdded, player)
+	task.spawn(onJoin, player)
 end
 
-Players.PlayerRemoving:Connect(function(player)
-	-- Anything a thief was carrying goes back to its owners.
-	dropCarry(player)
-	Islands.Release(player)
-	Crates.Forget(player)
-	sessions[player] = nil
-end)
+----------------------------------------------------------------------
+-- Build the world, then run
+----------------------------------------------------------------------
+World.Init()
+Lairs.Init()
+Eggs.Init()
+Wild.Init()
+ready = true
 
-----------------------------------------------------------------------
--- Every second: pumps make balloons, balloons make coins.
-----------------------------------------------------------------------
+-- Quick loop: has anybody made it home?
 task.spawn(function()
 	while true do
-		task.wait(1)
+		task.wait(0.2)
 		for player, session in sessions do
-			local data = DataService.Get(player)
-			if data and session.plot then
-				session.productionProgress += production(player, data)
-				local made = math.floor(session.productionProgress)
-				if made > 0 then
-					session.productionProgress -= made
-					data.Balloons += made
-					data.BestBalloons = math.max(data.BestBalloons, data.Balloons)
+			if session.egg or session.loot then
+				local root, lair = rootOf(player), Lairs.Of(player)
+				if root and lair and Lairs.IsIn(lair, root.Position) and not isDizzy(player) then
+					if session.loot then
+						deliver(player, root.Position)
+					else
+						nestEgg(player)
+					end
+				elseif session.loot and os.clock() - session.loot.startedAt > Config.HeistSeconds then
+					endHeist(player, "Too slow! The dragon wriggled free.", "Your dragon wriggled free and flew home!")
 				end
-				data.Coins += coinsPerSecond(player, data)
-				data.LastSeen = os.time()
-				session.clicked = false
-				refreshIsland(player)
-				pushState(player)
+			end
+		end
+		Wild.Step()
+	end
+end)
+
+-- Slow loop: income, rentals and HUD.
+while true do
+	task.wait(1)
+	local now = os.time()
+	for _, rental in Rentals.Expire(book, now) do
+		rentalOver(rental, "Time's up! %s flew home.")
+	end
+	for _, rental in book.rentals do
+		if not rental.warned and rental.endsAt - now <= 30 then
+			rental.warned = true
+			local renter = Players:GetPlayerByUserId(rental.renterId)
+			if renter then
+				notify(renter, "Your rental goes home in 30 seconds!", "alert")
 			end
 		end
 	end
-end)
-
-----------------------------------------------------------------------
--- Robux
-----------------------------------------------------------------------
-Monetization.Init({
-	onPassesChanged = function(player)
-		notify(player, "Thanks for your support! Pass unlocked.", "good")
-		refreshIsland(player)
-		pushState(player)
-	end,
-	grantProduct = function(player, product)
+	if os.clock() >= stableRefreshAt then
+		stableRefreshAt = os.clock() + Config.StableRefreshSeconds
+		Wild.RefreshStable()
+	end
+	for player in sessions do
 		local data = DataService.Get(player)
-		if product.coins then
-			local amount = math.floor(math.max(product.coins, coinsPerSecond(player, data) * 60 * product.minutes))
-			data.Coins += amount
-			notify(player, "+" .. Format.Number(amount) .. " coins. Thank you!", "good")
-		elseif product.crate then
-			revealCrate(player, data)
-		elseif product.reroll then
-			Crates.RerollShop(data)
-			notify(player, "New skins in the Daily Shop!", "good")
+		if data then
+			data.Coins += incomeOf(player, data)
+			pushState(player)
 		end
-		pushState(player)
-	end,
-})
+	end
+end

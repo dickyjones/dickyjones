@@ -28,13 +28,10 @@ function Format.Number(value: number): string
 	return text .. SUFFIXES[index]
 end
 
-function Format.Multiplier(value: number): string
-	if value >= 1000 then
-		return "x" .. Format.Number(value)
-	end
-	local text = string.format("%.1f", value)
-	text = (string.gsub(text, "%.0$", ""))
-	return "x" .. text
+-- 75 -> "1:15"
+function Format.Time(seconds: number): string
+	local s = math.max(0, math.ceil(seconds))
+	return string.format("%d:%02d", s // 60, s % 60)
 end
 
 return Format
