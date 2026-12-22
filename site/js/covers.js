@@ -136,6 +136,105 @@
       for (let n = 0; n < 5; n++) { K.path(`M${182 + n * 43} 116 Q${70 + n * 10} ${260 + n * 16} -10 ${150 + n * 30}`, k, 2.6); K.path(`M${182 + n * 43} 116 Q360 ${240 + n * 12} 420 ${120 + n * 26}`, k, 2.6); } for (let n = 0; n < 3; n++) K.path(`M${214 + n * 40} 162 Q80 ${360 + n * 22} -10 ${300 + n * 34}`, k, 2.2);
       K.path("M0 520 L70 486 L132 522 L132 500 L220 500 L220 540 L400 510 V600 H0Z", k); K.fill(l, 152, 516, 14, 18); K.fill(a, 176, 516, 14, 18);
       K.text("レイン", 42, 74, 58, k, { v: true }); K.text("serial experiments", 20, 572, 21, l, { font: BIZ }); K.text("lain", 382, 578, 58, l, { align: "right" });
+    },
+    // Boku no Natsuyasumi: one sunflower, one net, a lot of cloud
+    12(g, [k, y, a, s], K, r) {
+      K.fill(s); for (const [x, h, q] of [[60, 330, 60], [120, 270, 74], [200, 230, 82], [150, 340, 80], [262, 300, 72], [320, 350, 62], [240, 370, 80]]) K.disc("#fff", x, h, q); K.fill("#fff", 0, 340, W, 80); K.fill("#d5efe6", 0, 398, W, 30);
+      K.path("M0 430 Q120 372 250 420 T400 404 V600 H0Z", "#1f7d55"); K.path("M0 500 Q200 452 400 510 V600 H0Z", k);
+      K.path("M296 600 Q306 470 290 350", "#1f7d55", 13); K.path("M299 500 Q350 450 382 482 Q346 516 299 512Z", "#1f7d55"); K.path("M302 540 Q256 494 226 524 Q256 558 302 552Z", "#1f7d55");
+      for (let n = 0; n < 18; n++) { g.save(); g.translate(290, 316); g.rotate(n * TAU / 18); K.oval(n % 2 ? y : "#f0c400", 66, 0, 36, 13); g.restore(); } K.disc("#5a3216", 290, 316, 46); for (let n = 0; n < 40; n++) K.disc("#8a5426", 290 + Math.cos(n * 2.4) * n, 316 + Math.sin(n * 2.4) * n, 2.4);
+      g.lineCap = "round"; K.line(k, 13, 104, 478, 98, 530, 86, 562); K.line(k, 13, 116, 478, 126, 522, 140, 556); K.path("M92 416 h36 l6 66 h-48Z", "#fff"); K.fill(a, 88, 468, 44, 24); K.line("#f2c79a", 10, 126, 426, 150, 398); K.line("#7a5a34", 5, 144, 420, 178, 300); K.path("M178 300 q-8 -52 26 -56 q30 6 14 44 q-14 24 -40 12Z", "rgba(255,255,255,.7)"); K.disc("#f2c79a", 110, 396, 19); K.oval("#e8c66a", 110, 386, 38, 9); K.path("M90 386 Q110 350 130 386Z", "#e8c66a"); K.fill(a, 91, 380, 38, 6); g.lineCap = "butt";
+      K.text("ぼくの", 22, 86, 66, "#fff", { edge: k, ew: 16 }); K.text("なつやすみ", 22, 156, 66, y, { edge: k, ew: 16, max: 356 }); K.text("Boku no Natsuyasumi", 200, 586, 24, "#fff", { align: "center" });
+    },
+    // Vib-Ribbon: six lines and a bad attitude
+    13(g, [k, w, a], K, r) {
+      K.fill(k); K.path("M-10 214 C80 130 130 320 220 226 S350 150 420 236 V276 C350 190 310 318 220 268 S80 180 -10 256Z", a);
+      g.lineJoin = "miter"; const wob = (pts, l) => { for (let n = 0; n < 2; n++) K.line(n ? "#fff" : w, l, ...pts.map(p => p + (r() - .5) * 5)); };
+      wob([-10, 470, 52, 470, 52, 520, 96, 520, 96, 470, 300, 470, 300, 408, 348, 408, 348, 470, 410, 470], 4);
+      wob([196, 470, 206, 414, 196, 372, 222, 414, 246, 466], 4); wob([196, 372, 158, 392, 140, 362], 4); wob([196, 372, 240, 356, 262, 322], 4); wob([164, 312, 232, 306, 220, 360, 174, 364, 164, 312], 4); wob([172, 310, 150, 236, 192, 308], 4); wob([206, 308, 232, 232, 226, 306], 4); K.fill("#fff", 183, 326, 5, 13); K.fill("#fff", 208, 324, 5, 13); wob([188, 350, 208, 348], 3);
+      for (let n = 0; n < 26; n++) K.fill("rgba(255,255,255,.5)", r() * W, r() * H, 2, 2);
+      K.text("ビブリボン", 200, 104, 74, "#fff", { align: "center", max: 366 }); K.text("Vib-Ribbon", 200, 572, 42, "#fff", { align: "center" });
+    },
+    // Chulip: the flower is doing it too
+    14(g, [k, p, gr, l], K) {
+      K.fill(l); K.disc("#fff", 206, 262, 176); K.fill(gr, 0, 500, W, 100); K.path("M196 520 Q216 420 204 340 h20 Q236 430 214 520Z", "#5d8a2c"); K.path("M208 500 Q110 470 84 366 Q180 392 212 480Z", "#5d8a2c"); K.path("M212 500 Q300 480 338 392 Q246 404 212 480Z", "#7aa83e");
+      K.path("M92 250 C96 176 130 136 168 152 Q192 162 206 184 Q220 162 244 152 C282 136 316 176 322 250 C262 230 160 230 92 250Z", "#d2304f"); K.path("M92 250 C124 348 176 364 206 364 C238 364 290 348 322 250 C262 262 160 262 92 250Z", p); K.path("M92 250 C160 230 262 230 322 250 C262 264 160 264 92 250Z", k); K.path("M150 304 Q206 338 262 300", "#fff", 9); K.path("M136 190 Q150 172 166 178", "#fff", 7);
+      for (const [x, y, s] of [[60, 420, 1], [348, 470, .8], [36, 210, .7]]) { g.save(); g.translate(x, y); g.scale(s, s); K.path("M0 18 C-34 -8 -16 -32 0 -14 C16 -32 34 -8 0 18Z", "#d2304f"); g.restore(); }
+      K.text("チュウリップ", 200, 88, 64, "#d2304f", { align: "center", max: 368, edge: "#fff", ew: 16 }); K.fill(k, 0, 536, W, 64); K.text("Chulip", 200, 583, 40, p, { align: "center" });
+    },
+    // Kowloon's Gate: signs all the way up
+    15(g, [k, y, a, gr], K, r) {
+      K.fill(gr); K.poly(y, 170, 0, 230, 0, 262, 600, 138, 600); K.poly("#fffbd0", 188, 0, 212, 0, 226, 600, 174, 600);
+      for (const s of [0, 1]) { g.save(); if (s) { g.translate(W, 0); g.scale(-1, 1); } for (let n = 0; n < 15; n++) { const w = 118 + r() * 46, yy = n * 41 - 6; K.fill(n % 2 ? "#0b2d1c" : k, 0, yy, w, 42); for (let q = 0; q < 4; q++) { const lit = r(); K.fill(lit < .3 ? y : lit < .4 ? a : "#17452d", 8 + q * 28, yy + 9, 19, 21); K.fill(k, 17 + q * 28, yy + 9, 2, 21); } if (r() < .5) K.fill("#4a5a52", w - 4, yy + 12, 16, 15); } g.restore(); }
+      for (const [t, x, yy, c, h] of [["龍", 124, 210, a, 1], ["鳳", 236, 300, a, 1], ["虎", 116, 386, y, 0], ["亀", 244, 440, y, 0]]) { K.fill(k, x - 4, yy - 4, 48, 54); K.fill(c, x, yy, 40, 46); K.text(t, x + 20, yy + 36, 33, h ? "#fff" : k, { align: "center" }); }
+      for (let n = 0; n < 6; n++) K.path(`M${100 + n * 6} ${150 + n * 48} Q200 ${190 + n * 52} ${304 - n * 4} ${140 + n * 50}`, k, 2); K.path("M184 600 V548 Q184 532 200 532 Q216 532 216 548 V600Z", k); K.disc(k, 200, 520, 11);
+      K.fill(a, 0, 40, W, 92); K.text("クーロンズ・ゲート", 200, 106, 58, "#fff", { align: "center", max: 374 }); K.text("Kowloon's Gate", 200, 584, 30, y, { align: "center", edge: k, ew: 12 });
+    },
+    // Linda Cubed: pairs only, and hurry up
+    16(g, [k, l, a, o], K, r) {
+      K.fill(k); for (let n = 0; n < 50; n++) K.fill(l, r() * W, r() * 420, 2, 2); K.path("M0 520 Q200 420 400 520 V600 H0Z", "#2b6a4e");
+      K.poly(o, 400, 60, 400, 190, 300, 214); K.poly(a, 400, 92, 400, 160, 296, 210); K.disc(a, 292, 212, 38); K.disc("#8d2a35", 284, 220, 28); K.disc(a, 276, 212, 7);
+      K.poly(l, 176, 214, 310, 280, 176, 346, 42, 280); K.poly(o, 42, 280, 176, 346, 176, 506, 42, 440); K.poly(a, 310, 280, 176, 346, 176, 506, 310, 440);
+      const paw = (m) => { g.save(); g.transform(...m); K.oval(k, 0, 14, 27, 22); K.disc(k, -29, -8, 11); K.disc(k, -11, -25, 12); K.disc(k, 11, -25, 12); K.disc(k, 29, -8, 11); g.restore(); }; paw([1, .49, 0, 1, 108, 394]); paw([1, -.49, 0, 1, 244, 394]); paw([.8, .4, -.8, .4, 176, 280]);
+      for (const s of [1, -1]) { g.save(); g.translate(s > 0 ? 330 : 372, 506); g.scale(s * .8, .8); K.oval(l, 0, 0, 23, 13); K.line(l, 7, 14, -4, 24, -34); K.oval(l, 29, -37, 11, 7); for (const x of [-15, -6, 8, 16]) K.line(l, 4, x, 4, x, 32); g.restore(); }
+      K.text("リンダ", 22, 92, 82, l, { edge: k, ew: 10 }); K.text("キューブ", 22, 156, 56, a); K.text("Linda³ Again", 200, 580, 36, l, { align: "center" });
+    },
+    // Segagaga: head office has left the building
+    17(g, [b, y, v, k], K, r) {
+      K.fill(y); for (let n = 0; n < 16; n++) { const t = n / 16 * TAU; K.poly("#fbb055", 206, 410, 206 + 700 * Math.cos(t), 410 + 700 * Math.sin(t), 206 + 700 * Math.cos(t + .19), 410 + 700 * Math.sin(t + .19)); }
+      for (const [x, yy, q] of [[60, 560, 62], [140, 580, 70], [226, 566, 74], [310, 584, 72], [382, 556, 60]]) K.disc("#fff", x, yy, q);
+      g.save(); g.translate(208, 386); g.rotate(.13); K.poly("#f15a30", -44, 118, 44, 118, 0, 214); K.poly("#fff200", -24, 118, 24, 118, 0, 176); K.poly(v, -62, 118, -62, 30, -112, 130); K.poly(v, 62, 118, 62, 30, 112, 130); K.fill(b, -62, -120, 124, 240); K.poly(v, -62, -120, 0, -192, 62, -120); for (let q = 0; q < 8; q++) for (let n = 0; n < 5; n++) K.fill(r() < .55 ? "#fff2c8" : "#0f2a5c", -52 + n * 22, -106 + q * 27, 15, 17); K.line("#fff", 7, -20, 60, 20, 60); g.restore();
+      g.save(); g.translate(70, 486); g.rotate(-.3); K.disc("#f2c79a", 0, -40, 13); K.poly(k, -13, -26, 13, -26, 15, 14, -15, 14); K.poly("#fff", -4, -26, 4, -26, 0, -6); g.lineCap = "round"; K.line(k, 7, -10, -20, -30, -46); K.line(k, 7, 10, -20, 34, -40); K.line(k, 8, -8, 12, -20, 40); K.line(k, 8, 8, 12, 24, 34); g.lineCap = "butt"; g.restore();
+      g.save(); g.translate(20, 116); g.rotate(-.05); K.text("セガガガ", 0, 0, 96, "#fff", { edge: b, ew: 22, max: 356 }); g.restore(); K.text("Segagaga", 384, 584, 34, b, { align: "right", edge: "#fff", ew: 10 });
+    },
+    // Cat Soup: dinner is also the boat
+    18(g, [k, o, p, b], K) {
+      K.fill(p); K.disc("#fff", 306, 200, 58); K.disc(p, 288, 186, 52); for (let n = 0; n < 5; n++) K.path(`M-20 ${452 + n * 32} Q40 ${424 + n * 32} 100 ${452 + n * 32} T220 ${452 + n * 32} T340 ${452 + n * 32} T460 ${452 + n * 32} V620 H-20Z`, ["#d58a2e", b, "#7d5a22", "#5d4620", k][n]);
+      const cat = (x, y, s, c) => { g.save(); g.translate(x, y); g.scale(s, s); K.path("M-58 0 C-66 -40 -60 -84 -50 -102 L-24 -76 Q0 -84 24 -76 L50 -102 C60 -84 66 -40 58 0 C40 30 -40 30 -58 0Z", k, 9); K.path("M-58 0 C-66 -40 -60 -84 -50 -102 L-24 -76 Q0 -84 24 -76 L50 -102 C60 -84 66 -40 58 0 C40 30 -40 30 -58 0Z", c); K.oval(k, -24, -30, 6, 11); K.oval(k, 24, -30, 6, 11); K.path("M-8 -12 Q-4 -6 0 -12 Q4 -6 8 -12", k, 4); g.restore(); };
+      cat(140, 354, 1, "#fff"); cat(262, 366, .78, "#fff"); K.path("M254 306 q14 -22 26 -2", o, 7);
+      K.path("M44 372 H356 Q346 494 252 510 H148 Q54 494 44 372Z", k); K.path("M54 380 H346 Q334 486 250 500 H150 Q66 486 54 380Z", o); K.path("M64 416 Q200 446 336 416", "#fff", 11); K.oval(k, 200, 374, 156, 15); K.oval("#d2473c", 200, 375, 146, 10); cat(140, 340, 0, "#fff");
+      K.text("ねこぢる草", 200, 96, 72, k, { align: "center", max: 366 }); K.text("Cat Soup", 200, 582, 38, "#fff", { align: "center" });
+    },
+    // Angel's Egg: don't drop it
+    19(g, [k, w, b], K) {
+      K.fill(k); K.fill("#0d2147", 0, 300, W, 300); for (let n = 0; n < 7; n++) { const x = n * 62 - 10, h = 150 + (n * 83) % 130; K.path(`M${x} 600 V${600 - h} Q${x + 27} ${540 - h} ${x + 54} ${600 - h} V600Z`, n % 2 ? "#142b57" : "#0a1a3b"); K.path(`M${x + 20} ${660 - h} v-14 q7 -14 14 0 v14Z`, "#37507f"); }
+      const fish = (x, y, s) => { g.save(); g.translate(x, y); g.scale(s, s); K.path("M-90 0 Q-20 -46 60 -6 L100 -32 L92 0 L100 32 L60 6 Q-20 46 -90 0Z", "rgba(2,8,24,.72)"); g.restore(); }; fish(92, 408, 1); fish(330, 356, -.8); fish(330, 480, .7);
+      K.path("M200 92 C288 92 322 230 322 292 A122 128 0 0 1 78 292 C78 230 112 92 200 92Z", w); K.path("M200 92 C288 92 322 230 322 292 A122 128 0 0 1 200 420 C286 380 286 180 200 92Z", b); K.path("M150 290 Q150 226 206 226 Q258 230 256 292 Q250 346 200 346 Q168 344 158 318 L186 306 Q160 306 150 290Z", "rgba(5,18,48,.32)"); K.disc("rgba(5,18,48,.5)", 184, 262, 6);
+      K.path("M176 600 L184 494 Q200 470 216 494 L240 600Z", "#c98a94"); K.path("M172 560 Q166 448 200 440 Q234 448 230 566 Q218 520 212 486 L188 486 Q184 520 172 560Z", "#fff"); K.oval("#f3dccb", 200, 474, 12, 15); K.oval("#fff", 200, 528, 17, 21);
+      K.text("天使の", 24, 70, 44, "#fff"); K.text("たまご", 376, 70, 44, "#fff", { align: "right" }); K.text("Angel's Egg", 200, 584, 26, "#fff", { align: "center", edge: k, ew: 9 });
+    },
+    // Paranoia Agent: the bat is already bent
+    20(g, [k, y, l, s], K, r) {
+      K.fill(l); K.disc("#fff", 200, 300, 150); for (let n = 0; n < 9; n++) { const h = 110 + r() * 150; K.fill(n % 2 ? s : "#555b85", n * 47 - 8, 600 - h, 46, h); for (let q = 0; q < h / 24; q++) for (let z = 0; z < 3; z++) if (r() < .35) K.fill(y, n * 47 + z * 13, 610 - h + q * 24, 7, 11); }
+      g.lineCap = "round"; g.lineJoin = "round"; const bat = (c, d) => { K.line(c, 22 + d, 84, 500, 132, 408); K.line(c, 34 + d, 132, 408, 192, 336, 176, 296); K.line(c, 56 + d, 176, 296, 262, 220, 318, 156); }; bat(k, 18); bat("#d9a800", 0); g.save(); g.translate(-6, -7); K.line("#fff6a0", 9, 182, 288, 256, 218, 306, 162); g.restore(); K.line(k, 38, 80, 508, 78, 512); g.lineCap = "butt";
+      g.save(); g.translate(292, 480); K.path("M-40 -70 H8 L14 -24 Q58 -18 62 12 H-44Z", k); K.path("M-33 -62 H2 L8 -18 Q48 -12 54 4 H-36Z", y); K.line(k, 5, -30, -40, 2, -40); K.line(k, 5, -30, -24, 6, -24); K.fill(k, -46, 10, 110, 9); for (let n = 0; n < 4; n++) { K.disc(k, -34 + n * 28, 32, 14); K.disc("#fff", -34 + n * 28, 32, 5); } g.restore();
+      K.fill(k, 0, 34, W, 88); K.text("妄想代理人", 200, 100, 66, y, { align: "center", max: 370 }); K.fill(k, 0, 546, W, 54); K.text("Paranoia Agent", 200, 583, 31, y, { align: "center" });
+    },
+    // Mushishi: something in the valley is glowing
+    21(g, [k, l, gr, p], K, r) {
+      K.fill(l); K.path("M0 260 Q100 150 190 232 T400 180 V600 H0Z", "#a0ab7c"); K.path("M0 330 Q130 240 240 322 T400 280 V600 H0Z", gr); K.path("M0 430 Q160 360 400 452 V600 H0Z", "#2f5232");
+      for (let n = 0; n < 7; n++) { const x = [18, 58, 352, 386, 318, 96, -4][n], w = [22, 14, 26, 18, 12, 9, 20][n]; K.fill(k, x, 0, w, 600); K.oval(k, x + w / 2, 60 + n * 12, 66, 26); K.oval(k, x + w / 2 + 18, 14 + n * 6, 80, 30); }
+      g.lineCap = "round"; for (let n = 0; n < 9; n++) { const y = 250 + n * 30; K.path(`M${60 + n * 8} ${y} C140 ${y - 70} 190 ${y + 60} 262 ${y - 24} S360 ${y - 20} 390 ${y - 60}`, "rgba(246,255,196,.28)", 13); K.path(`M${60 + n * 8} ${y} C140 ${y - 70} 190 ${y + 60} 262 ${y - 24} S360 ${y - 20} 390 ${y - 60}`, "#fbffdc", 3.5); } g.lineCap = "butt"; for (let n = 0; n < 40; n++) K.disc("#fbffdc", 50 + r() * 310, 220 + r() * 330, 1.5 + r() * 4);
+      K.path("M0 540 Q200 500 400 546 V600 H0Z", k); g.save(); g.translate(206, 436); K.path("M-26 100 L-20 0 Q0 -16 22 0 L30 100Z", "#e8e4d4"); K.fill("#7a5230", -52, -8, 36, 66); K.line("#4e3219", 3, -52, 12, -16, 12); K.line("#4e3219", 3, -52, 34, -16, 34); K.line(k, 12, -8, 98, -14, 126); K.line(k, 12, 14, 98, 24, 126); K.disc("#f0cfae", 2, -24, 15); K.path("M-18 -20 Q-20 -48 4 -46 Q26 -44 20 -22 L10 -32 L4 -20 L-4 -32Z", "#fff"); g.restore();
+      K.text("蟲", 200, 118, 104, p, { align: "center", edge: l, ew: 14 }); K.text("師", 200, 222, 104, p, { align: "center", edge: l, ew: 14 }); K.text("Mushishi", 200, 586, 34, l, { align: "center" });
+    },
+    // Princess Tutu: big shoes to fill
+    22(g, [k, p, w, b], K) {
+      K.fill(p); K.poly(k, 0, 0, 78, 0, 38, 470, 0, 500); K.poly(k, 400, 0, 322, 0, 362, 470, 400, 500); for (const x of [18, 44]) { K.line("#a3224f", 5, x, 0, x * .5, 470); K.line("#a3224f", 5, 400 - x, 0, 400 - x * .5, 470); }
+      K.fill(b, 0, 470, W, 130); for (let n = 0; n < 6; n++) K.line("#8a5442", 3, 0, 486 + n * 22, W, 486 + n * 22); K.oval("#fff3d8", 200, 510, 170, 34);
+      for (let n = 0; n < 13; n++) K.oval(n % 2 ? "#fff" : "#f3e3ea", 80 + n * 20, 196 + Math.sin(n / 12 * Math.PI) * 26, 34, 44, (n - 6) * .12);
+      const leg = (x, rot) => { g.save(); g.translate(x, 226); g.rotate(rot); K.path("M-22 -10 Q-20 130 -10 190 L10 190 Q22 120 22 -10Z", "#f7dcc8"); K.path("M-14 170 L14 170 Q14 230 6 274 H-6 Q-14 226 -14 170Z", "#e0637f"); K.path("M-15 178 L14 150 M-14 152 L15 180 M-17 126 L17 150 M-17 150 L17 124", "#e0637f", 5); g.restore(); }; leg(176, .03); leg(226, -.09);
+      g.save(); g.translate(308, 486); K.oval("#f7d23c", 0, 0, 36, 27); K.path("M-34 -6 L-50 -20 L-26 -18Z", "#f7d23c"); K.disc("#f7d23c", 22, -32, 21); K.poly("#ec7a24", 38, -38, 60, -30, 38, -24); K.disc("#111", 27, -37, 3.6); K.path("M20 -52 q-4 -18 8 -20", "#f7d23c", 5); K.path("M-10 -4 q12 16 24 0", "#d9ac1c", 5); K.line("#ec7a24", 5, -6, 25, -6, 38); K.line("#ec7a24", 5, 10, 25, 10, 38); K.disc("#d2304f", 12, -12, 6); g.restore();
+      K.text("プリンセス", 200, 78, 58, k, { align: "center", edge: "#fff", ew: 16 }); K.text("チュチュ", 200, 142, 62, "#d2304f", { align: "center", edge: "#fff", ew: 16 }); K.text("Princess Tutu", 200, 584, 32, "#fff", { align: "center", edge: k, ew: 11 });
+    },
+    // Dennou Coil: the town is loading
+    23(g, [k, o, l], K, r) {
+      K.fill(o); K.disc("#fff0d0", 200, 236, 92); for (let n = 0; n < 6; n++) K.fill("#fbb27e", 0, 150 + n * 30, W, 5 + n); K.fill(l, 0, 420, W, 180);
+      for (let n = 0; n < 8; n++) { const x = n * 54 - 14, h = 44 + (n * 37) % 46; K.fill("#6f5a48", x, 420 - h, 50, h + 6); K.poly(k, x - 5, 420 - h, x + 25, 392 - h, x + 55, 420 - h); if (n % 3) K.fill("#ffe7a8", x + 14, 436 - h, 13, 13); }
+      K.line(k, 5, 48, 200, 48, 430); K.line(k, 5, 24, 222, 72, 222); K.path("M48 222 Q220 300 410 214", k, 2.5); K.path("M70 222 Q230 320 410 240", k, 2.5);
+      const lens = x => { K.path(`M${x} 330 h130 q16 0 16 16 v58 q0 44 -48 44 h-66 q-48 0 -48 -44 v-58 q0 -16 16 -16Z`, k); g.save(); g.beginPath(); g.rect(x - 2, 344, 134, 90); g.clip(); K.fill("#0f7f86", x - 10, 340, 160, 100); for (let n = 0; n < 9; n++) K.line("#46d5cf", 1.5, x - 10 + n * 18, 340, x - 10 + n * 18, 440); for (let n = 0; n < 6; n++) K.line("#46d5cf", 1.5, x - 10, 346 + n * 17, x + 150, 346 + n * 17); for (let n = 0; n < 13; n++) K.fill(["#fff", "#051230", "#9ffcf0"][n % 3], x + ((r() * 7) | 0) * 18 - 10, 346 + ((r() * 5) | 0) * 17, 18, 17); K.poly("rgba(255,255,255,.4)", x + 6, 344, x + 40, 344, x + 6, 400); g.restore(); }; lens(40); lens(230); K.path("M184 366 Q200 348 216 366", k, 13);
+      for (let n = 0; n < 30; n++) K.fill(n % 3 ? k : "#fff", ((r() * 22) | 0) * 18, 470 + ((r() * 4) | 0) * 18, 18, 18);
+      K.text("電脳コイル", 200, 98, 70, k, { align: "center", max: 368, edge: "#fff0d0", ew: 14 }); K.fill(k, 0, 544, W, 56); K.text("Dennou Coil", 200, 583, 34, o, { align: "center" });
     }
   };
 
@@ -145,16 +244,16 @@
     for (let n = 0; n < 130; n++) { const e = (r() * 4) | 0, t = r(); g.fillStyle = `rgba(250,246,232,${.25 + r() * .5})`; const w = 2 + r() * 9, h = 1 + r() * 3; if (e < 2) g.fillRect(e ? W - h : 0, t * H, h, w); else g.fillRect(t * W, e === 2 ? 0 : H - h, w, h); }
     g.strokeStyle = "rgba(255,255,255,.3)"; g.lineWidth = 1; for (let n = 0; n < 7; n++) { const x = r() * W, y = r() * H; g.beginPath(); g.moveTo(x, y); g.lineTo(x + r() * 50 - 25, y + r() * 70); g.stroke(); }
     // the shop's own sticker
-    const y = [486, 478, 474, 492, 516, 484, 404, 512, 446, 488, 508, 462][i], x = [324, 18, 322, 18, 18, 324, 326, 326, 326, 18, 326, 320][i];
+    const y = [486, 478, 474, 492, 516, 484, 404, 512, 446, 488, 508, 462, 180, 498, 480, 484, 460, 210, 150, 462, 440, 480, 420, 494][i], x = [324, 18, 322, 18, 18, 324, 326, 326, 326, 18, 326, 320, 326, 18, 18, 18, 14, 326, 18, 326, 18, 326, 18, 326][i];
     g.save(); g.translate(x, y); g.rotate((r() - .5) * .14); g.fillStyle = "#f7f3e4"; g.fillRect(0, 0, 58, 38); g.fillStyle = rev.kind === "game" ? "#cc1236" : "#006eb8"; g.fillRect(0, 0, 58, 13); g.fillStyle = "#111"; g.font = `bold 17px ${BIZ}`; g.textAlign = "center"; g.fillText(String(101 + i * 7), 29, 32); g.fillStyle = "#fff"; g.font = `bold 9px ${BIZ}`; g.fillText("2AM", 29, 10); g.restore();
   }
 
   const revs = window.ORBIT.reviews;
-  const jp = "ミザーナフォールズムーンとんでもクライシス!ギタルマン蚊灰羽連盟ブギーポップキノの旅テクノライズマインド・ゲームレイン2AMORBIT";
+  const jp = "ミザーナフォールズムーンとんでもクライシス!ギタルマン蚊灰羽連盟ブギーポップキノの旅テクノライズマインド・ゲームレイン2AMORBITぼくのなつやすみビブリボンチュウップクーロンズ・トリダキューセガねこぢる草天使たまご妄想代理人蟲師プスュ電脳龍鳳虎亀";
   const paint = () => revs.map((rev, i) => {
     const c = document.createElement("canvas"); c.width = W; c.height = H;
     const g = c.getContext("2d"), r = rng(911 + i * 131);
-    draw[i % 12](g, rev.c, kit(g, rev.c, r), r); wear(g, i % 12, r, rev);
+    draw[i % 24](g, rev.c, kit(g, rev.c, r), r); wear(g, i % 24, r, rev);
     return c;
   });
   const wait = Promise.race([

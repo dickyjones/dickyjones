@@ -93,9 +93,10 @@
   window.orbitCovers?.then(({ canvas }) => {
     const face = canvas.map(c => { const t = new T.CanvasTexture(c); t.anisotropy = 4; return new T.MeshBasicMaterial({ map: t }); });
     const side = innerMat, geo = box(0.5, 0.75, 0.09);
+    const kinds = ["game", "anime"].map(q => window.ORBIT.reviews.map((r, i) => r.kind === q ? i : -1).filter(i => i >= 0));
     let k = 0;
     units.forEach((u, ui) => u.slots.forEach(([x, y]) => {
-      const i = (k++ * 5 + ui + Math.floor(k / 6)) % 6 + (ui % 2) * 6; // games left, anime right
+      const list = kinds[ui % 2], i = list[(k++ * 5 + ui) % list.length]; // games left, anime right
       if (k % 17 === 0) return; // one's out on rental
       const m = new T.Mesh(geo, [side, side, side, side, face[i], side]);
       m.position.set(x, y - 0.045, 0.1); m.rotation.set(-0.08, ((k * 7) % 5 - 2) * 0.02, 0); m.userData = { i, z: 0.1 };

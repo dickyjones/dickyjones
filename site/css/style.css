@@ -174,7 +174,10 @@ dialog::backdrop { background: rgba(0, 0, 0, .78); }
 .post .hd { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; }
 .post .sub { font-weight: 700; color: #b01030; }
 .post .nm { font-weight: 700; color: #14693c; } .post .trip { color: #14693c; }
-.post .no { cursor: pointer; font-size: 14px; } .post .no:hover { text-decoration: underline; }
+.post .no { cursor: pointer; font: 14px var(--body); border: 0; background: none; color: inherit; padding: 4px 2px; }
+.post .shop { font-size: 13px; font-weight: 700; padding: 1px 8px; background: var(--pri); color: var(--onPri); }
+.post .links { font-size: 13px; } .post .links a { margin-right: 4px; }
+.spoil { background: #111; color: #111; } .spoil:hover, .spoil:focus { color: #fff; } .post .no:hover { text-decoration: underline; }
 .post .bq { white-space: pre-wrap; padding: 8px 0 4px 26px; max-width: 80ch; }
 .post .gt { color: #4f6f0c; } .post .ql { color: #b01030; text-decoration: underline; cursor: pointer; }
 .post.flash { outline: 3px solid var(--wall); }

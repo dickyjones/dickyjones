@@ -7,7 +7,21 @@
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const LKEY = "orbit.posts.v1";
 
-  let mode = "index", board = "jg", openThread = 0, replyTo = 0, posts = [], unsub = null, db = null, lastPost = 0;
+  let mode = "index", board = "jg", openThread = 0, replyTo = 0, posts = [], all = [], unsub = null, db = null, lastPost = 0;
+
+  // ---------- the shop's starter threads, flattened into ordinary posts ----------
+  const seeds = [];
+  for (const [bd, threads] of Object.entries(O.seedThreads)) for (const s of threads) {
+    let ts = Date.parse(s.at + "Z"); const nos = [];
+    [[0, s.text, s.name, s.trip], ...s.replies].forEach(([gap, text, name, trip], i) => {
+      ts += gap * 60000 + (i * 7919) % 41 * 1000;
+      const no = Math.floor(ts / 100) % 100000000; nos.push(no); // numbered the same way as real posts
+      seeds.push({ no, board: bd, thread: i ? nos[0] : 0, sub: i ? "" : s.sub, name, trip, ts, shop: true, text: text.replace(/\{(\d+)\}/g, (_, n) => ">>" + nos[n - 1]) });
+    });
+  }
+  // numbers of posts made in this browser, for (You)
+  const MINE = "orbit.mine.v1";
+  let mine; try { mine = new Set(JSON.parse(localStorage.getItem(MINE) || "[]")); } catch { mine = new Set(); }
 
   // ---------- storage ----------
   const local = {
@@ -45,9 +59,10 @@
   function setStatus(s) { $("bStatus").textContent = s; }
 
   // ---------- formatting ----------
-  function body(text) {
+  function body(text, opNo) {
     return esc(text).split("\n").map(line => {
-      let l = line.replace(/&gt;&gt;(\d+)/g, '<a class="ql" data-q="$1">&gt;&gt;$1</a>');
+      let l = line.replace(/&gt;&gt;(\d+)/g, (_, n) => `<a class="ql" data-q="${n}">&gt;&gt;${n}${mine.has(+n) ? " (You)" : n === String(opNo) ? " (OP)" : ""}</a>`)
+        .replace(/\[spoiler\](.*?)\[\/spoiler\]/g, '<span class="spoil" tabindex="0">$1</span>');
       if (/^&gt;(?!&gt;)/.test(line)) l = `<span class="gt">${l}</span>`;
       return l;
     }).join("\n");
@@ -58,15 +73,18 @@
     return `${p(d.getMonth() + 1)}/${p(d.getDate())}/${String(d.getFullYear()).slice(2)}(${"Sun Mon Tue Wed Thu Fri Sat".split(" ")[d.getDay()]})${p(d.getHours())}:${p(d.getMinutes())}`;
   };
 
-  function postHTML(p, op, example) {
+  function postHTML(p, op) {
+    const back = all.filter(x => x.no !== p.no && x.text.includes(">>" + p.no)).map(x => `<a class="ql" data-q="${esc(x.no)}">&gt;&gt;${esc(x.no)}</a>`).join(" ");
     return `<div class="post${op ? " op" : ""}" id="p${esc(p.no)}">
       <div class="hd">
         ${p.sub ? `<span class="sub">${esc(p.sub)}</span>` : ""}
-        <span class="nm">${esc(p.name || "Anonymous")}</span>${p.trip ? `<span class="trip">${esc(p.trip)}</span>` : ""}
-        <span class="small">${example ? "example" : esc(when(p.ts))}</span>
-        <span class="no" data-reply="${example ? "" : esc(p.thread || p.no)}" data-no="${esc(p.no)}">No.${esc(p.no)}</span>
+        <span class="nm">${esc(p.name || "Anonymous")}</span>${p.trip ? `<span class="trip">${esc(p.trip)}</span>` : ""}${mine.has(p.no) ? "<b>(You)</b>" : ""}
+        <span class="small">${esc(when(p.ts))}</span>
+        <button class="no" data-reply="${esc(p.thread || p.no)}" data-no="${esc(p.no)}" aria-label="Quote post ${esc(p.no)}">No.${esc(p.no)}</button>
+        ${op && p.shop ? `<span class="shop">Shop thread</span>` : ""}
+        <span class="links">${back}</span>
       </div>
-      <div class="bq">${body(p.text)}</div>
+      <div class="bq">${body(p.text, p.thread)}</div>
     </div>`;
   }
 
@@ -78,8 +96,9 @@
     $("bRules").textContent = b.rules;
     document.querySelectorAll("#boardTabs button").forEach(x => x.setAttribute("aria-pressed", x.dataset.b === board));
 
-    const ops = posts.filter(p => !p.thread);
-    const kids = id => posts.filter(p => p.thread === id).sort((a, z) => a.ts - z.ts);
+    all = seeds.filter(p => p.board === board).concat(posts);
+    const ops = all.filter(p => !p.thread);
+    const kids = id => all.filter(p => p.thread === id).sort((a, z) => a.ts - z.ts);
     const bump = op => Math.max(op.ts, ...kids(op.no).map(k => k.ts));
     ops.sort((a, z) => bump(z) - bump(a));
 
@@ -104,7 +123,7 @@
     const list = openThread ? ops.filter(o => o.no === openThread) : ops;
     for (const op of list) {
       const r = kids(op.no);
-      const shown = openThread ? r : r.slice(-3);
+      const shown = openThread ? r : r.slice(-5);
       const hidden = r.length - shown.length;
       html += `<div class="thread">${postHTML(op, true)}
         ${hidden ? `<div class="omitted">${hidden} repl${hidden === 1 ? "y" : "ies"} omitted. <a href="#boards" data-open="${op.no}">Open thread</a></div>` : ""}
@@ -113,14 +132,7 @@
         ${!openThread ? `<button class="replybtn" data-open="${op.no}">Open thread</button>` : ""}
       </div>`;
     }
-    if (!ops.length) {
-      const seeds = O.seedThreads[board] || [];
-      html = `<p class="small">Nobody has posted here yet. These are examples so you can see how a thread looks.</p>` +
-        seeds.map((s, i) => {
-          const op = { no: "ex" + (i * 10 + 1), sub: s.sub, name: s.name, trip: s.trip, text: s.text };
-          return `<div class="thread">${postHTML(op, true, true)}<div class="replies">${s.replies.map((t, j) => postHTML({ no: "ex" + (i * 10 + j + 2), text: t }, false, true)).join("<br>")}</div></div>`;
-        }).join("");
-    }
+    if (!openThread) html = `<p class="small">Threads marked "Shop thread" were written by the shop to get things going. Jump in on any of them.</p>` + html;
     $("threads").innerHTML = html;
   }
 
@@ -183,6 +195,7 @@
     };
     $("pPost").disabled = true;
     try {
+      mine.add(p.no); try { localStorage.setItem(MINE, JSON.stringify([...mine].slice(-500))); } catch {}
       await save(p);
       lastPost = Date.now();
       $("pText").value = ""; $("pSub").value = "";

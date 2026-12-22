@@ -7,9 +7,9 @@ Open `index.html` in a browser, or serve the folder with `python3 -m http.server
 ## Sections
 
 - **Counter** (home): a 3D view into the shop on a curved CRT. Vektor, a robot, loops a 16-beat DJ routine and follows the shop radio's tempo while it plays. Boxes on the shelves behind him open their review. Below are a daily pick, a black bump card, news, boards and rentals.
-- **Reviews**: 12 real releases with original box art. Filter, search and sort the shelves, turn a box around in 3D, and rent it for three nights.
+- **Reviews**: 24 real releases with original box art. Filter, search and sort the shelves, turn a box around in 3D, and rent it for three nights.
 - **News**: sourced translation news and shop notices.
-- **Boards**: `/jg/`, `/a/`, `/lo/` and `/cw/`, with threads, replies, `>greentext`, `>>quotes`, `name#secret` tripcodes, a catalog and a 15-second posting limit.
+- **Boards**: `/jg/`, `/a/`, `/lo/` and `/cw/`, with threads, replies, `>greentext`, `>>quotes`, `name#secret` tripcodes, `[spoiler]` tags, (You) and (OP) marks, backlinks, a catalog and a 15-second posting limit. Starter threads are written by the shop and marked "Shop thread"; they live in `js/data.js`.
 - **Creator of the week**: nominations need a link to the creator's own page and their permission. The creators shown are made-up examples.
 
 Keys 1 to 5 switch sections. The radio generates lofi in the browser with Web Audio and uses no audio files.
