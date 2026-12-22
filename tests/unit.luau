@@ -103,6 +103,45 @@ test("rolls follow the odds and never give a zero-odds rarity", function()
 	end
 end)
 
+test("merged voxels cover the sculpture exactly", function()
+	local Voxel = Loader.Shared("Voxel")
+	local CF, V3 = Loader.globals.CFrame, Loader.globals.Vector3
+	local a, b = { color = 1, material = 1 }, { color = 2, material = 1 }
+	local grid = Voxel.New(1)
+	grid:Round(CF.new(), V3.new(13, 9, 11), 2.5, a)
+	grid:Block(-2, 0, -9, 2, 3, 0, nil, "cut")
+	grid:Block(-9, 2, -9, 9, 2, 9, b, "paint")
+	grid:Line(V3.new(0, 4, 0), V3.new(5, 9, 3), 2, b)
+	local want, got = 0, 0
+	for _ in grid.cells do
+		want += 1
+	end
+	local seen = {}
+	local boxes = grid:Boxes()
+	for _, box in boxes do
+		local low = box.center - box.size / 2 + V3.new(0.5, 0.5, 0.5)
+		for x = 0, box.size.X - 1 do
+			for y = 0, box.size.Y - 1 do
+				for z = 0, box.size.Z - 1 do
+					local key = `{low.X + x},{low.Y + y},{low.Z + z}`
+					if not seen[key] then
+						seen[key] = true
+						got += 1
+					end
+				end
+			end
+		end
+	end
+	-- Fully buried cubes may be left out, but nothing may stick out.
+	assert(got <= want and got > want * 0.6, `{got} of {want}`)
+	assert(#boxes < want / 4, "merging works")
+	local mid = V3.new(0, 1, -4)
+	for _, box in boxes do
+		local off = box.center - mid
+		assert(math.abs(off.X) >= box.size.X / 2 or math.abs(off.Y) >= box.size.Y / 2 or math.abs(off.Z) >= box.size.Z / 2, "the cut is still open")
+	end
+end)
+
 test("500 dragons build with sane shapes", function()
 	local most = 0
 	for i = 1, 500 do
@@ -115,6 +154,7 @@ test("500 dragons build with sane shapes", function()
 			local p, s = part.CFrame.Position, part.Size
 			assert(p.Magnitude < 60 and p == p, part.Name)
 			assert(s.X < 25 and s.Y < 25 and s.Z < 25 and s == s, part.Name)
+			assert(part.ClassName == "Part" and not part:FindFirstChildOfClass("SpecialMesh"), "only square blocks")
 			assert(p.Y > -1.5, part.Name .. " is underground")
 		end
 	end

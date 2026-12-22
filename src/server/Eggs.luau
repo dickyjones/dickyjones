@@ -34,7 +34,7 @@ end
 
 local function place(egg: Egg, at: Vector3, kind: string, onTaken: () -> ()): BasePart
 	local part: BasePart
-	part = Anchors.New("EggAnchor", CFrame.new(at) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), { Kind = kind, Look = egg.l, Biome = egg.t }, `{Config.Biomes[egg.t].name} egg`, {
+	part = Anchors.New("EggAnchor", CFrame.new(at), { Kind = kind, Look = egg.l, Biome = egg.t }, `{Config.Biomes[egg.t].name} egg`, {
 		{
 			name = "Take", text = "Pick up", key = Enum.KeyCode.E, hold = 0.4, range = 16, onTriggered = function(player)
 				if part.Parent and Eggs.OnPickUp(player, egg) then

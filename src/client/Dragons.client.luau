@@ -33,7 +33,7 @@ local function groundAt(x: number, z: number, fallback: number): number
 		end
 		map = WorldMap.New(seed)
 	end
-	return WorldMap.HeightAt(map :: WorldMap.Map, x, z)
+	return WorldMap.GroundAt(map :: WorldMap.Map, x, z)
 end
 
 local function make(className: string, props: { [string]: any }): any
@@ -162,7 +162,9 @@ local function stepDragon(item: Standing, dt: number, now: number, camera: Vecto
 			mode = "walk"
 			local step = flat.Unit * math.min(flat.Magnitude, WILD_SPEED * dt)
 			local x, z = item.position.X + step.X, item.position.Z + step.Z
-			item.position = Vector3.new(x, groundAt(x, z, goal.Y), z)
+			-- Up and down the steps without popping.
+			local y = item.position.Y
+			item.position = Vector3.new(x, y + (groundAt(x, z, goal.Y) - y) * math.min(1, dt * 8), z)
 			local wanted = math.atan2(-flat.X, -flat.Z)
 			local turn = (wanted - item.yaw + math.pi) % (math.pi * 2) - math.pi
 			item.yaw += turn * math.min(1, dt * 3)
@@ -200,13 +202,12 @@ local function showEgg(item: EggItem)
 	local model = DragonArt.BuildEgg(anchor:GetAttribute("Look") or 1, if kind == "Nest" then 1.35 else 1.1)
 	model:PivotTo(anchor.CFrame * CFrame.new(0, if kind == "Nest" then 2 else 1.7, 0))
 	if kind ~= "Dropped" then
-		for i = 1, 9 do
-			local angle = i / 9 * math.pi * 2
+		for i = 1, 4 do
 			local twig = make("Part", {
 				Name = "Twig", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false,
-				Size = Vector3.new(2.6, 0.7, 0.8), Color = STRAW:Lerp(Color3.fromRGB(120, 85, 50), (i % 3) / 3), Material = Enum.Material.Wood, Parent = model,
+				Size = Vector3.new(4.4, 0.9, 1.1), Color = STRAW:Lerp(Color3.fromRGB(120, 85, 50), (i % 2) / 3), Material = Enum.Material.SmoothPlastic, Parent = model,
 			})
-			twig.CFrame = anchor.CFrame * CFrame.Angles(0, angle, 0) * CFrame.new(0, 0.4, 1.9) * CFrame.Angles(0, 0.35, 0.15)
+			twig.CFrame = anchor.CFrame * CFrame.Angles(0, i * math.pi / 2, 0) * CFrame.new(0.55, 0.45, 1.65)
 		end
 	end
 	local shell = model.PrimaryPart :: BasePart

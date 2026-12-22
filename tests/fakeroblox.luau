@@ -555,7 +555,7 @@ Methods.Workspace = {
 	Raycast = function(_, from, direction)
 		local seed = Fake.workspace:GetAttribute("MapSeed")
 		local WorldMap = Fake.Shared("WorldMap")
-		local y = math.max(0, WorldMap.HeightAt(WorldMap.New(seed), from.X, from.Z))
+		local y = math.max(0, WorldMap.GroundAt(WorldMap.New(seed), from.X, from.Z))
 		if from.Y >= y and from.Y + direction.Y <= y then
 			return { Position = V3.new(from.X, y, from.Z) }
 		end

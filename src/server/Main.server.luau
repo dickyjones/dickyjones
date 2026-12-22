@@ -614,9 +614,6 @@ do
 	handle.Material = Enum.Material.Fabric
 	handle.CanCollide = false
 	handle.Massless = true
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = handle
 	handle.Parent = pillowTemplate
 end
 

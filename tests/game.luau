@@ -164,7 +164,7 @@ test("solo", "the world builds and a new player gets a lair and an egg", functio
 	ada = Fake.Join(101, "Ada")
 	Fake.StartClient(ada)
 	Fake.Advance(60)
-	check(Fake.voxels > 1000000, "terrain")
+	check(#Fake.workspace.World.Ground:GetChildren() > 5000, "ground")
 	check(ada:GetAttribute("Lair"), "lair")
 	check(state[ada], "HUD state")
 	check(#state[ada].eggs == 1 and state[ada].coins == Config.StartCoins, "starter egg")
@@ -172,6 +172,85 @@ test("solo", "the world builds and a new player gets a lair and an egg", functio
 	check(#anchors("EggAnchor", { Kind = "Cave" }) == 15, "eggs in caves")
 	check(#anchors("DragonAnchor", { Kind = "Wild" }) == 22, "wild dragons")
 	check(#anchors("DragonAnchor", { Kind = "Stable" }) == 4, "stable")
+end)
+
+test("solo", "the world is all square blocks, with no gaps in the ground", function()
+	for _, part in Fake.workspace.World:GetDescendants() do
+		if part:IsA("BasePart") then
+			check(part.ClassName ~= "WedgePart" and not part:FindFirstChildOfClass("SpecialMesh"), part.Name)
+			local _, _, _, a, b, c, d, e, f, g, h, i = part.CFrame:GetComponents()
+			for _, n in { a, b, c, d, e, f, g, h, i } do
+				check(math.abs(n) < 0.001 or math.abs(n) > 0.999, part.Name .. " is off the grid")
+			end
+		end
+	end
+	-- Read the ground back from the blocks themselves.
+	local cell, tops, count = WorldMap.Cell, {}, 0
+	for _, part in Fake.workspace.World.Ground:GetChildren() do
+		local low = part.Position - part.Size / 2
+		for x = math.round(low.X / cell), math.round((low.X + part.Size.X) / cell) - 1 do
+			for z = math.round(low.Z / cell), math.round((low.Z + part.Size.Z) / cell) - 1 do
+				check(not tops[x .. "," .. z], "ground blocks overlap")
+				tops[x .. "," .. z] = part.Position.Y + part.Size.Y / 2
+				count += 1
+			end
+		end
+	end
+	check(count > 30000, count)
+	-- Walk out from town, jumping one block at a time.
+	local reached, queue, at = { ["0,0"] = true }, { { 0, 0 } }, 1
+	while queue[at] do
+		local x, z = queue[at][1], queue[at][2]
+		at += 1
+		for _, step in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+			local key = (x + step[1]) .. "," .. (z + step[2])
+			if tops[key] and tops[key] > 1 and not reached[key] and math.abs(tops[key] - tops[x .. "," .. z]) <= 4 then
+				reached[key] = true
+				table.insert(queue, { x + step[1], z + step[2] })
+			end
+		end
+	end
+	for _, tag in { "EggAnchor", "DragonAnchor" } do
+		for _, anchor in anchors(tag, {}) do
+			local kind, p = anchor:GetAttribute("Kind"), anchor.Position
+			if kind == "Wild" or kind == "Cave" then
+				local key = math.floor(p.X / cell) .. "," .. math.floor(p.Z / cell)
+				check(math.abs(tops[key] - p.Y) < 1, `{kind} {tag} is at {p.Y}, ground {tops[key]}`)
+				check(kind == "Wild" and tag == "DragonAnchor" or reached[key], `can't walk to a {kind} {tag}`)
+			end
+		end
+	end
+end)
+
+test("solo", "every cave has a clear way in", function()
+	local solid = {}
+	for _, part in Fake.workspace.World:GetDescendants() do
+		if part:IsA("BasePart") and part.CanCollide then
+			table.insert(solid, part)
+		end
+	end
+	for _, egg in anchors("EggAnchor", { Kind = "Cave" }) do
+		local open = 0
+		for _, out in { V3.new(1, 0, 0), V3.new(-1, 0, 0), V3.new(0, 0, 1), V3.new(0, 0, -1) } do
+			-- A corridor 10 wide and 11 high, from the egg to outside.
+			local middle = egg.Position + out * 25 + V3.new(0, 6, 0)
+			local size = V3.new(if out.X ~= 0 then 50 else 10, 11, if out.Z ~= 0 then 50 else 10)
+			local clear = true
+			for _, part in solid do
+				local gap = part.Position - middle
+				-- Parts turned a quarter swap width and depth.
+				local _, _, _, r00 = part.CFrame:GetComponents()
+				local turned = math.abs(r00) < 0.5
+				local sx, sz = if turned then part.Size.Z else part.Size.X, if turned then part.Size.X else part.Size.Z
+				if math.abs(gap.X) < (size.X + sx) / 2 - 0.01 and math.abs(gap.Y) < (size.Y + part.Size.Y) / 2 - 0.01 and math.abs(gap.Z) < (size.Z + sz) / 2 - 0.01 then
+					clear = false
+					break
+				end
+			end
+			open += if clear then 1 else 0
+		end
+		check(open == 1, `a cave has {open} ways in`)
+	end
 end)
 
 test("solo", "clients can't see what's inside an egg", function()

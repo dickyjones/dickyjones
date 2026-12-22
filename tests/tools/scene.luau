@@ -65,16 +65,6 @@ for _, root in { Fake.workspace.World, Fake.workspace.ClientDragons } do
 		end
 	end
 end
-local heights = {}
-local map = WorldMap.New(Fake.workspace:GetAttribute("MapSeed"))
-for z = -1600, 1600, 16 do
-	local row = {}
-	for x = -1600, 1600, 16 do
-		table.insert(row, { math.round(WorldMap.HeightAt(map, x, z)), WorldMap.BiomeAt(map, x, z) })
-	end
-	table.insert(heights, row)
-end
-
 -- HUD: one snapshot per open panel.
 local function dump(item)
 	local node = { class = item.ClassName, name = item.Name, children = {} }
@@ -123,5 +113,5 @@ for _, name in { "Dragons", "Rent", "Lair", "Book" } do
 	Fake.Advance(1.2)
 	table.insert(screens, { name = name, root = dump(hud) })
 end
-fs.writeFile(out, serde.encode("json", { parts = parts, heights = heights, home = { home.X, home.Y, home.Z }, screens = screens }))
-print(#parts .. " parts")
+fs.writeFile(out, serde.encode("json", { parts = parts, home = { home.X, home.Y, home.Z }, screens = screens }))
+print(#parts .. " parts, ground " .. #Fake.workspace.World.Ground:GetChildren())

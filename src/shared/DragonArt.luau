@@ -1,11 +1,12 @@
--- Builds a 3D dragon out of parts from its traits, plus eggs. Only clients
--- call this: the server places invisible anchors, so dragons cost almost no
+-- Builds a 3D voxel dragon from its traits, plus eggs. Only clients build
+-- dragons: the server places invisible anchors, so they cost almost no
 -- network traffic. A dragon stands on its model origin and faces -Z.
 --
--- Build returns a rig: the model, its root part, and the joints that
--- DragonAnim moves.
+-- Each moving piece (head, wing, leg...) is its own grid of cubes. Build
+-- returns a rig: the model, its root part, and the joints DragonAnim moves.
 local Dragon = require(script.Parent.Dragon)
 local Rng = require(script.Parent.Rng)
+local Voxel = require(script.Parent.Voxel)
 
 local DragonArt = {}
 
@@ -19,23 +20,497 @@ export type Rig = {
 	length: number,
 }
 
-type Node = { part: BasePart, cf: CFrame }
-type Builder = { model: Model, scale: number, joints: { Joint }, root: Node }
+local CUBE = 0.55 -- studs, before scaling
+local EGG_CUBE = 0.3
 
 local V3 = Vector3.new
 local CF = CFrame.new
 local rad = math.rad
-local BLACK = Color3.fromRGB(25, 22, 32)
-local WHITE = Color3.fromRGB(250, 250, 255)
-local BONE = Color3.fromRGB(245, 232, 205)
+local PLASTIC, NEON = Enum.Material.SmoothPlastic, Enum.Material.Neon
+
+type Paint = Voxel.Paint
+type Node = { grid: Voxel.Grid, parent: Node?, cf: CFrame, kind: string, side: number, index: number }
+type Skin = {
+	main: Paint, shade: Paint, belly: Paint, accent: Paint, wing: Paint, wingAlt: Paint,
+	horn: Paint, bone: Paint, dark: Paint, white: Paint, iris: Paint, glow: Paint, dapple: Paint,
+}
+type Look = { t: Dragon.Traits, skin: Skin, rng: Rng.Rng, nodes: { Node }, root: Node }
+
+local function paint(color: Color3, material: Enum.Material?): Paint
+	return { color = color, material = material or PLASTIC }
+end
+
+local function cubes(studs: number): number
+	return math.floor(studs / CUBE + 0.5)
+end
+local function snap(n: number): number
+	return cubes(n) * CUBE
+end
+
+local function newNode(look: Look, parent: Node?, kind: string, side: number, index: number, cf: CFrame): Node
+	local at = cf.Position
+	-- A hair out of line, so faces of two pieces never flicker together.
+	local n = if kind == "Neck" then index else 1
+	local nudge = V3(0.02 * n * (if side < 0 then -1 else 1), 0.03 * n, -0.025 * n)
+	local node: Node = {
+		grid = Voxel.New(CUBE), parent = parent, kind = kind, side = side, index = index,
+		cf = CF(V3(snap(at.X), snap(at.Y), snap(at.Z)) + nudge) * cf.Rotation, -- keeps neighbouring grids lined up
+	}
+	table.insert(look.nodes, node)
+	return node
+end
 
 ----------------------------------------------------------------------
--- Part helpers. Everything is given in unscaled units.
+-- Pieces
 ----------------------------------------------------------------------
-local function setup(part: BasePart, name: string, color: Color3, material: Enum.Material?)
+-- One bump of the crest, standing on cube (0, y, z) of a node.
+local function crest(node: Node, look: Look, y: number, z: number, big: boolean)
+	local kind, skin, grid = look.t.crest, look.skin, node.grid
+	local tall = if big then math.max(2, cubes(0.95 * look.t.crestSize)) else 1
+	if kind == "Spikes" then
+		grid:Block(0, y, z, 0, y + tall - 1, z, skin.accent)
+		if big then
+			grid:Cube(0, y, z - 1, skin.accent)
+		end
+	elseif kind == "Plates" then
+		grid:Block(0, y, z - 1, 0, y + tall - 1, z + 1, skin.accent)
+		if big then
+			grid:Cube(0, y + tall, z, skin.accent)
+		end
+	elseif kind == "Sail" then
+		grid:Block(0, y, z - 2, 0, y + tall + (if big then 1 else 0), z + 2, skin.wing)
+	elseif kind == "Mane" then
+		grid:Block(-1, y, z - 1, 1, y, z + 1, skin.accent)
+		if big then
+			grid:Block(0, y + 1, z - 1, 0, y + 1, z + 1, skin.accent)
+		end
+	elseif kind == "Gems" then
+		if z % 2 == 0 then
+			grid:Block(0, y, z, 0, y + tall, z, skin.glow)
+		end
+	elseif kind == "Toadstools" then
+		if big then
+			grid:Block(0, y, z, 0, y + 1, z, skin.bone)
+			grid:Block(-1, y + 2, z - 1, 1, y + 2, z + 1, skin.accent)
+			grid:Cube(0, y + 3, z, skin.accent)
+		elseif z % 2 == 0 then
+			grid:Cube(0, y, z, skin.bone)
+			grid:Cube(0, y + 1, z, skin.accent)
+		end
+	end
+end
+
+local function buildHorns(node: Node, look: Look, half: number, top: number, back: number)
+	local t, grid, p = look.t, node.grid, look.skin.horn
+	local long = math.max(2, cubes(1.0 * t.hornSize))
+	if t.horns == "Unicorn" then
+		for i = 0, long + 1 do
+			grid:Cube(0, top + 1 + i, -1 - math.floor(i / 2), if i % 2 == 0 then look.skin.accent else look.skin.bone)
+		end
+		return
+	end
+	for row = 1, t.hornPairs do
+		local length = math.max(1, long - (row - 1))
+		local z = back - (row - 1) * 2
+		for _, side in { -1, 1 } do
+			local x = side * math.max(1, half - (row - 1))
+			if t.horns == "Straight" then
+				grid:Block(x, top + 1, z, x, top + length + 1, z, p)
+			elseif t.horns == "Swept" then
+				grid:Block(x, top + 1, z, x, top + 1, z + length, p)
+				grid:Block(x, top + 2, z + length, x, top + 2, z + length + 1, p)
+			elseif t.horns == "Ram" then
+				if row == 1 then
+					local out = side * (half + 1)
+					grid:Block(x, top + 1, z, out, top + 1, z, p)
+					grid:Block(out, top + 1, z, out, top + 1, z + 2, p)
+					grid:Block(out, top - 2, z + 2, out, top + 1, z + 2, p)
+					grid:Block(out, top - 2, z, out, top - 2, z + 2, p)
+				else
+					grid:Cube(x, top + 1, z, p)
+				end
+			elseif t.horns == "Antler" then
+				grid:Block(x, top + 1, z, x, top + length + 1, z, p)
+				if row == 1 then
+					grid:Block(x + side, top + length, z, x + side * 2, top + length, z, p)
+					grid:Cube(x + side * 2, top + length + 1, z, p)
+					grid:Block(x, top + 2, z - 1, x, top + 2, z - 2, p)
+				end
+			else
+				grid:Cube(x, top + 1, z, p)
+			end
+		end
+	end
+end
+
+-- Heads are laid out cube by cube, so faces stay crisp at any size.
+local function buildHead(look: Look, neck: Node, index: number, cf: CFrame, size: number)
+	local t, skin = look.t, look.skin
+	local node = newNode(look, neck, "Head", 0, index, cf)
+	local grid = node.grid
+	local half = math.clamp(cubes(0.92 * size), 2, 4) -- the skull is 2 * half + 1 cubes wide
+	local top = half
+	local snout = math.max(2, cubes((0.55 + t.snout * 0.75) * size))
+	local front = -half - 1
+
+	grid:Block(-half, -1, front, half, top, half, skin.main)
+	grid:Block(-half, top, front, half, top, half, skin.shade)
+	local wide = half - 1
+	grid:Block(-wide, 0, front - snout, wide, 1, front - 1, skin.main)
+	grid:Block(-wide, -1, front - snout, wide, -1, front - 1, skin.belly)
+	grid:Block(-half, -1, front, half, -1, 0, skin.belly)
+	for _, side in { -1, 1 } do
+		grid:Cube(side * wide, 2, front - snout, skin.main) -- nostril bumps
+		grid:Cube(side * wide, 1, front - snout, skin.dark)
+		if t.crest == "Spikes" or t.horns == "Ram" then
+			grid:Cube(side * wide, -2, front - snout + 1, skin.bone) -- fangs
+		end
+
+		-- Eyes wrap round the front corners of the skull.
+		local x, eyeTop = side * half, top - 1
+		local tall = if t.eyes == "Huge" and half > 2 then 3 else 2
+		local low = eyeTop - tall + 1
+		if t.eyes == "Sleepy" then
+			grid:Block(x, eyeTop, front, x, eyeTop, front + 2, skin.shade)
+			low, tall, eyeTop = eyeTop - 1, 1, eyeTop - 1
+		end
+		grid:Block(x, low, front, x, low + tall - 1, front, skin.dark)
+		grid:Block(x, low, front + 1, x, low + tall - 1, front + 1, skin.iris)
+		grid:Block(x, low, front + 2, x, low + tall - 1, front + 2, skin.white)
+		if t.eyes ~= "Sleepy" then
+			grid:Cube(x, low + tall - 1, front + 1, skin.white)
+		end
+		if t.eyes == "Huge" then
+			grid:Block(x + side, low, front + 1, x + side, low + tall - 1, front + 1, skin.iris)
+			grid:Block(x + side, low, front, x + side, low + tall - 1, front, skin.dark)
+			grid:Block(x + side, low, front + 2, x + side, low + tall - 1, front + 2, skin.white)
+			grid:Cube(x + side, low + tall - 1, front, skin.white)
+		elseif t.eyes == "Fierce" then
+			grid:Block(x + side, eyeTop + 1, front, x + side, eyeTop + 1, front + 3, skin.shade)
+			grid:Cube(x, eyeTop + 1, front - 1, skin.shade)
+		end
+
+		-- Ears, and cheek frills for the wing-coloured ones.
+		grid:Block(side * (half + 1), 1, half - 1, side * (half + 1), 2, half, skin.wing)
+		grid:Cube(side * (half + 1), 2, half + 1, skin.wing)
+		if t.whiskers then
+			grid:Block(side * half, 0, front - snout + 1, side * (half + 1), 0, front - snout + 1, skin.accent)
+			grid:Block(side * (half + 1), 0, front - snout + 2, side * (half + 1), 0, front - 1, skin.accent)
+		end
+	end
+	buildHorns(node, look, half, top, half - 1)
+	if t.halo then
+		local y, r = top + 6, half
+		for i = -r, r do
+			grid:Cube(i, y, -r, skin.glow)
+			grid:Cube(i, y, r, skin.glow)
+			grid:Cube(-r, y, i, skin.glow)
+			grid:Cube(r, y, i, skin.glow)
+		end
+	end
+end
+
+-- A neck stepping up and forward, with a head on the end.
+local function buildNeck(look: Look, body: Node, index: number, cf: CFrame, length: number, thickness: number, headSize: number)
+	local skin = look.skin
+	local node = newNode(look, body, "Neck", 0, index, cf)
+	local count = math.max(3, cubes(length * 0.5))
+	local tipY, tipZ = 0, 0
+	for i = 0, count do
+		local a = i / count
+		tipY, tipZ = cubes(length * 0.85 * a), -cubes(length * (0.5 * a + 0.2 * a * a))
+		local r = math.max(1, math.floor(thickness * (1 - 0.3 * a) / CUBE / 2))
+		node.grid:Block(-r, tipY - r, tipZ - r, r, tipY + r, tipZ + r, skin.main)
+		node.grid:Block(-math.max(0, r - 1), tipY - r, tipZ - r, math.max(0, r - 1), tipY + r, tipZ - r, skin.belly)
+	end
+	for i = 0, count - 1, 2 do
+		local a = i / count
+		local y, z = cubes(length * 0.85 * a), -cubes(length * (0.5 * a + 0.2 * a * a))
+		local r = math.max(1, math.floor(thickness * (1 - 0.3 * a) / CUBE / 2))
+		-- On the back of the neck, not buried in the next segment up.
+		if look.t.crest ~= "Bare" then
+			node.grid:Block(0, y, z + r + 1, 0, y + 1, z + r + 1, if look.t.crest == "Sail" then skin.wing elseif look.t.crest == "Gems" then skin.glow else skin.accent)
+		end
+	end
+	buildHead(look, node, index, CF(0, tipY * CUBE + CUBE, tipZ * CUBE), headSize)
+end
+
+local function buildTail(look: Look, body: Node, cf: CFrame, length: number, thickness: number)
+	local t, skin = look.t, look.skin
+	local node, at = body, cf
+	local pieces = 4
+	local step = math.max(2, cubes(length / pieces))
+	for j = 1, pieces do
+		node = newNode(look, node, "Tail", 0, j, at)
+		local a = (j - 1) / pieces
+		local r = math.max(0, math.floor(thickness * (1 - 0.85 * a) / CUBE / 2 + 0.3))
+		node.grid:Block(-r, -r, 0, r, r, step, skin.main)
+		if r > 0 then
+			node.grid:Block(-r, r, 0, r, r, step, skin.shade)
+			node.grid:Block(-r + 1, -r, 0, r - 1, -r, step, skin.belly)
+		end
+		if t.pattern == "Bands" then
+			node.grid:Block(-r, -r, step // 2, r, r, step // 2, skin.accent)
+		end
+		for z = 1, step - 1, 2 do
+			crest(node, look, r + 1, z, false)
+		end
+		at = CF(0, 0, step * CUBE)
+	end
+
+	local grid, z, p = node.grid, step + 1, skin.accent
+	if t.tail == "Spade" then
+		grid:Block(-2, 0, z, 2, 0, z + 1, p)
+		grid:Block(-1, 0, z + 2, 1, 0, z + 2, p)
+		grid:Cube(0, 0, z + 3, p)
+	elseif t.tail == "Club" then
+		grid:Block(-1, -1, z, 1, 1, z + 2, p)
+		for _, side in { -1, 1 } do
+			grid:Cube(side * 2, 0, z + 1, skin.bone)
+			grid:Cube(0, side * 2, z + 1, skin.bone)
+		end
+	elseif t.tail == "Fan" then
+		for i = -3, 3 do
+			local long = 4 - math.abs(i) // 2
+			grid:Block(i, 0, z + math.abs(i) // 2, i, 0, z + long, if i % 2 == 0 then skin.wing else p)
+		end
+	elseif t.tail == "Fork" then
+		for _, side in { -1, 1 } do
+			grid:Block(side, 0, z, side * 2, 0, z, skin.main)
+			grid:Block(side * 2, 0, z + 1, side * 2, 0, z + 3, p)
+		end
+	elseif t.tail == "Tuft" then
+		grid:Block(-1, -1, z, 1, 1, z + 1, p)
+		grid:Block(0, 0, z + 2, 0, 1, z + 3, skin.belly)
+	else -- Spikes
+		for i = 0, 1 do
+			for _, side in { -1, 1 } do
+				grid:Block(side, 0, z - i * 2, side * 2, 0, z - i * 2, skin.bone)
+				grid:Cube(side * 2, 1, z - i * 2, skin.bone)
+			end
+		end
+	end
+end
+
+-- One wing, flat, one cube thick. The shoulder is the node's origin and +X
+-- (times side) is outward.
+local function buildWing(look: Look, body: Node, side: number, index: number, cf: CFrame, span: number)
+	local t, skin = look.t, look.skin
+	local inner = newNode(look, body, "Wing", side, index, cf)
+	local function p(x: number, z: number): Vector3
+		return V3(side * snap(x * span), 0, snap(z * span))
+	end
+	local wrist = p(0.42, -0.12)
+	local outer = newNode(look, inner, "WingTip", side, index, CF(wrist))
+	local origin = V3(0, 0, 0)
+
+	local function membrane(node: Node, a: Vector3, b: Vector3, c: Vector3, color: Paint)
+		node.grid:Triangle(a, b, c, color)
+	end
+	local kind = t.wings
+	if kind == "Bat" or kind == "Ragged" then
+		local tips = { p(0.62, -0.02), p(0.5, 0.3), p(0.22, 0.5) }
+		local trail = p(0.05, 0.4)
+		local pull = if kind == "Ragged" then 0.55 else 0.82
+		for i = 2, 3 do
+			local middle = (tips[i - 1] + tips[i]) / 2 * pull
+			membrane(outer, origin, tips[i - 1], middle, skin.wing)
+			membrane(outer, origin, middle, tips[i], skin.wing)
+		end
+		local last = wrist + tips[3]
+		local scoop = (trail + last) / 2 - p(0, if kind == "Ragged" then 0.2 else 0.07)
+		membrane(inner, origin, wrist, scoop, skin.wing)
+		membrane(inner, origin, scoop, trail, skin.wing)
+		membrane(outer, origin, tips[3], scoop - wrist, skin.wing)
+		for _, tip in tips do
+			outer.grid:Line(origin, tip, 1, skin.main)
+		end
+		outer.grid:Block(0, 0, -2, 0, 0, -1, skin.bone)
+	elseif kind == "Feather" then
+		-- Rows of straight feathers, stepped at the tips.
+		for i = 0, cubes(0.42 * span) do
+			local long = cubes((0.42 + (i // 2 % 2) * 0.06) * span)
+			inner.grid:Block(side * i, 0, 0, side * i, 0, long, if i // 2 % 2 == 0 then skin.wing else skin.wingAlt)
+		end
+		local reach = cubes(0.62 * span)
+		for i = 0, reach do
+			local a = i / reach
+			local long = cubes((0.5 - 0.42 * a * a) * span) - (i // 2 % 2)
+			outer.grid:Block(side * i, 0, 0, side * i, 0, math.max(0, long), if i // 2 % 2 == 0 then skin.wing else skin.wingAlt)
+		end
+	elseif kind == "Petal" then
+		outer.grid:Round(CF(p(0.27, -0.02)) , V3(0.72 * span, CUBE, 0.5 * span), 3, skin.wing)
+		outer.grid:Round(CF(p(0.08, 0.3)), V3(0.46 * span, CUBE, 0.42 * span), 3, skin.wingAlt)
+		outer.grid:Round(CF(p(0.36, -0.03)), V3(0.26 * span, CUBE, 0.2 * span), 6, skin.accent, "paint")
+		outer.grid:Round(CF(p(0.09, 0.34)), V3(0.16 * span, CUBE, 0.16 * span), 6, skin.accent, "paint")
+		inner.grid:Round(CF(p(0.21, 0.08)), V3(0.46 * span, CUBE, 0.36 * span), 3, skin.wing)
+	else -- Shard: separate glassy blades
+		for i = 0, 3 do
+			local angle = rad(-4 + i * 29)
+			local out = V3(side * math.cos(angle), 0, math.sin(angle))
+			outer.grid:Line(out * 0.1 * span, out * span * (0.64 - i * 0.07), 1, if i % 2 == 0 then skin.wing else skin.glow)
+			outer.grid:Line(out * 0.1 * span + V3(0, 0, CUBE), out * span * (0.45 - i * 0.05) + V3(0, 0, CUBE), 1, if i % 2 == 0 then skin.wing else skin.glow)
+		end
+		for i = 0, 2 do
+			local x = cubes((0.06 + i * 0.13) * span)
+			inner.grid:Block(side * x, 0, 0, side * (x + 1), 0, cubes((0.38 - i * 0.05) * span), if i % 2 == 0 then skin.wingAlt else skin.wing)
+		end
+	end
+	-- The arm goes on last, so it sits over the membrane.
+	inner.grid:Line(origin, wrist, 1, skin.main)
+	inner.grid:Line(origin + V3(0, CUBE, 0), wrist + V3(0, CUBE, 0), 1, skin.main)
+end
+
+local function buildLeg(look: Look, body: Node, side: number, index: number, cf: CFrame, length: number, thickness: number)
+	local skin = look.skin
+	local node = newNode(look, body, "Leg", side, index, cf)
+	local grid = node.grid
+	local r = math.max(1, math.floor(thickness / CUBE / 2 + 0.2))
+	local shin = math.max(0, r - 1)
+	local down = math.max(3, cubes(length))
+	local back = if index % 2 == 0 then 1 else 0 -- hind legs bend back a little
+	local knee = down // 2
+	grid:Block(-r, -knee, -r, r, 1, r, skin.main)
+	grid:Block(-shin, -down + 1, -shin + back, math.max(shin, 1), -knee, shin + back, skin.main)
+	grid:Block(-r, -down + 1, -r - 1, r, -down + 1, shin + back, skin.main)
+	for toe = -r, r, math.max(1, r) do
+		grid:Cube(toe, -down + 1, -r - 2, skin.bone)
+	end
+end
+
+-- Markings, painted onto cubes that are already there.
+local function markings(look: Look, grid: Voxel.Grid, center: Vector3, size: Vector3)
+	local t, rng, skin = look.t, look.rng, look.skin
+	if t.pattern == "Bands" then
+		for i = -1, 1 do
+			local z = cubes(center.Z + i * 0.27 * size.Z)
+			local w, h = cubes(size.X) + 1, cubes(size.Y) + 1
+			local y = cubes(center.Y)
+			grid:Block(-w, y - h // 4, z, w, y + h, z, skin.accent, "paint")
+		end
+	elseif t.pattern == "Spots" or t.pattern == "Dapple" then
+		local big = t.pattern == "Spots"
+		for _ = 1, if big then 12 else 18 do
+			local around = rng:Range(rad(-10), rad(190))
+			local x = cubes(center.X + math.cos(around) * size.X * 0.5)
+			local y = cubes(center.Y + math.sin(around) * size.Y * 0.5)
+			local z = cubes(center.Z + rng:Range(-0.42, 0.42) * size.Z)
+			local r = if big then 1 else 0
+			-- Reaches in a cube either way so it always lands on the skin.
+			grid:Block(x - 1, y - 1, z, x + 1, y + 1, z + r, if big then skin.accent else skin.dapple, "paint")
+		end
+	end
+end
+
+----------------------------------------------------------------------
+-- Body plans
+----------------------------------------------------------------------
+local PLANS = {
+	Drake = { body = V3(3.3, 3.1, 6), leg = 2.9, legs = 4, neck = 2.7, neckWidth = 1.75, tail = 7, tailWidth = 1.9, span = 9.5, head = 1.15 },
+	Wyvern = { body = V3(2.7, 2.8, 5.2), leg = 3.2, legs = 2, neck = 2.6, neckWidth = 1.45, tail = 7.5, tailWidth = 1.6, span = 12.5, head = 1.1 },
+	Chonk = { body = V3(5.6, 5.2, 6), leg = 1.6, legs = 4, neck = 0.9, neckWidth = 2.7, tail = 4.2, tailWidth = 2.4, span = 6.5, head = 1.5 },
+	Hydra = { body = V3(4.1, 3.4, 6), leg = 2.6, legs = 4, neck = 3, neckWidth = 1.3, tail = 6.5, tailWidth = 2.1, span = 9.5, head = 0.85, necks = 3 },
+	Strider = { body = V3(2.3, 2.5, 4.8), leg = 4.9, legs = 4, neck = 3.9, neckWidth = 1.2, tail = 5.5, tailWidth = 1.15, span = 9, head = 0.95 },
+}
+
+local function buildStandard(look: Look): (number, number, number)
+	local t, skin = look.t, look.skin
+	local plan = PLANS[t.body] :: any
+	local size = V3(plan.body.X * t.girth, plan.body.Y * (0.6 + t.girth * 0.4), plan.body.Z)
+	local leg = snap(plan.leg * t.leg)
+	local height = snap(leg + size.Y * (if t.body == "Chonk" then 0.38 else 0.28))
+	look.root.cf = CF(0, height, 0)
+	local root = look.root
+	local grid = root.grid
+
+	-- A chunky block with its corners knocked off, chest a step higher.
+	local hx, hy, hz = cubes(size.X / 2 - CUBE / 2), cubes(size.Y / 2 - CUBE / 2), cubes(size.Z / 2 - CUBE / 2)
+	grid:Round(CF(), V3((2 * hx + 1) * CUBE, (2 * hy + 1) * CUBE, (2 * hz + 1) * CUBE) * 1.03, 7, skin.main)
+	local lift = if t.body == "Wyvern" then 1 else 0
+	grid:Block(-hx + 1, -hy + 1, -hz, hx - 1, hy + lift, -hz // 3, skin.main)
+	grid:Block(-hx + 1, hy, -hz + 1, hx - 1, hy, hz - 1, skin.shade, "paint")
+	grid:Block(-hx + 1, hy + lift, -hz, hx - 1, hy + lift, -hz // 3, skin.shade, "paint")
+	markings(look, grid, V3(0, 0, 0), size)
+	grid:Block(-hx + 1, -hy, -hz, hx - 1, -hy, hz, skin.belly, "paint")
+	grid:Block(-hx + 1, -hy, -hz, hx - 1, 0, -hz, skin.belly, "paint")
+	for i, z in { -hz + 1, 1 + hz // 3, hz - 1 } do
+		crest(root, look, hy + 1 + (if i == 1 then lift else 0), z, true) -- the gap is for the rider
+	end
+
+	for i = 1, plan.legs do
+		local side = if i % 2 == 1 then -1 else 1
+		local front = plan.legs == 4 and i <= 2
+		local z = if plan.legs == 2 then size.Z * 0.1 elseif front then -size.Z * 0.29 else size.Z * 0.29
+		local thick = if plan.legs == 2 then 1.4 elseif t.body == "Strider" then 0.9 else 1.35
+		buildLeg(look, root, side, if front then 1 else 2, CF(side * size.X * 0.36, leg - height, z), leg, thick)
+	end
+
+	local necks = plan.necks or 1
+	for i = 1, necks do
+		local spread = i - (necks + 1) / 2
+		local length = plan.neck * t.neck * (1 - math.abs(spread) * 0.18)
+		local cf = CF(spread * size.X * 0.32, hy * CUBE * 0.5 + lift * CUBE, -hz * CUBE + math.abs(spread) * 0.3) * CFrame.Angles(0, rad(-spread * 30), 0)
+		buildNeck(look, root, i, cf, length, plan.neckWidth, plan.head * t.headSize)
+	end
+	buildTail(look, root, CF(0, hy * CUBE * 0.35, hz * CUBE) * CFrame.Angles(rad(10), 0, 0), plan.tail * t.tailLength, plan.tailWidth)
+
+	local span = plan.span * t.wingSpan * 0.76
+	for _, side in { -1, 1 } do
+		buildWing(look, root, side, 1, CF(side * (hx - 0.5) * CUBE, (hy + lift) * CUBE, -size.Z * 0.18), span)
+		if t.extraWings then
+			buildWing(look, root, side, 2, CF(side * (hx - 0.5) * CUBE, (hy - 1) * CUBE, size.Z * 0.2), span * 0.65)
+		end
+	end
+	return height, (hy + 0.5) * CUBE, size.Z + plan.tail * t.tailLength + plan.neck * t.neck
+end
+
+-- Serpents: a long humped body on stubby legs.
+local function buildSerpent(look: Look): (number, number, number)
+	local t, skin = look.t, look.skin
+	local r = math.max(2, cubes(0.95 * t.girth))
+	local height = snap(3.2)
+	look.root.cf = CF(0, height, 0)
+	local root, grid = look.root, look.root.grid
+	local half = cubes(3.5)
+	for z = -half, half do
+		local hump = cubes(math.cos(z / half * math.pi / 2) * 0.85)
+		grid:Block(-r + 1, -r + hump, z, r - 1, r + hump, z, skin.main)
+		grid:Block(-r, -r + 1 + hump, z, r, r - 1 + hump, z, skin.main)
+		grid:Block(-r + 1, r + hump, z, r - 1, r + hump, z, skin.shade)
+		if (z - half) % 3 == 0 and math.abs(z) > 1 then
+			crest(root, look, r + hump + 1, z, true)
+		end
+	end
+	markings(look, grid, V3(0, 0.6, 0), V3((2 * r + 1) * CUBE, (2 * r + 1) * CUBE, 7))
+	for z = -half, half do
+		local hump = cubes(math.cos(z / half * math.pi / 2) * 0.85)
+		grid:Block(-r + 1, -r + hump, z, r - 1, -r + hump, z, skin.belly, "paint")
+	end
+	local leg = height - (r - 1) * CUBE
+	for i, z in { -2.1, 2.3 } do
+		for _, side in { -1, 1 } do
+			buildLeg(look, root, side, i, CF(side * r * CUBE, leg - height, z), leg, 0.8)
+		end
+	end
+	buildNeck(look, root, 1, CF(0, CUBE, -half * CUBE), 2.6 * t.neck, r * 2 * CUBE, 1.1 * t.headSize)
+	buildTail(look, root, CF(0, 0, half * CUBE) * CFrame.Angles(rad(5), 0, 0), 9 * t.tailLength, r * 2 * CUBE)
+	for _, side in { -1, 1 } do
+		buildWing(look, root, side, 1, CF(side * (r - 0.5) * CUBE, (r + 1) * CUBE, -1.2), 6.4 * t.wingSpan)
+		if t.extraWings then
+			buildWing(look, root, side, 2, CF(side * (r - 0.5) * CUBE, r * CUBE, 1.9), 3.6 * t.wingSpan)
+		end
+	end
+	return height, (r + 2.5) * CUBE, 7 + 9 * t.tailLength + 2.6 * t.neck
+end
+
+----------------------------------------------------------------------
+-- Turning grids into parts
+----------------------------------------------------------------------
+type PieceBoxes = { cf: CFrame, kind: string, side: number, index: number, parent: number?, boxes: { Voxel.Box } }
+type Plan = { pieces: { PieceBoxes }, height: number, saddle: number, length: number }
+
+local function setup(part: BasePart, name: string)
 	part.Name = name
-	part.Color = color
-	part.Material = material or Enum.Material.SmoothPlastic
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.CanCollide = false
@@ -45,517 +520,102 @@ local function setup(part: BasePart, name: string, color: Color3, material: Enum
 	part.Anchored = false
 end
 
-local function weldTo(node: Node, part: BasePart): Weld
-	local weld = Instance.new("Weld")
-	weld.Part0 = node.part
-	weld.Part1 = part
-	weld.C0 = node.cf:ToObjectSpace(part.CFrame)
-	weld.Parent = part
-	return weld
+local function makeSkin(t: Dragon.Traits): Skin
+	local black, white = Color3.fromRGB(26, 23, 34), Color3.fromRGB(250, 250, 255)
+	local bone = Color3.fromRGB(245, 232, 205)
+	local shine = if t.glow then NEON else PLASTIC
+	return {
+		main = paint(t.main), shade = paint(t.main:Lerp(black, 0.16)), belly = paint(t.belly),
+		accent = paint(t.accent, shine), wing = paint(t.wingColor, if t.wings == "Shard" then shine else nil),
+		wingAlt = paint(t.wingColor:Lerp(t.belly, 0.4)), horn = paint(if t.glow then t.accent else bone:Lerp(t.accent, 0.25), shine),
+		bone = paint(bone), dark = paint(black), white = paint(white), iris = paint(t.eyeColor),
+		glow = paint(t.accent, NEON), dapple = paint(t.main:Lerp(white, 0.45)),
+	}
 end
 
-local function scaled(b: Builder, cf: CFrame): CFrame
-	return cf.Rotation + cf.Position * b.scale
-end
+-- Sculpting takes a few milliseconds, so recent dragons are remembered.
+local plans: { [number]: Plan } = {}
+local planCount = 0
 
-local function place(b: Builder, node: Node, part: BasePart, size: Vector3, cf: CFrame)
-	local s = size * b.scale
-	part.Size = V3(math.max(s.X, 0.05), math.max(s.Y, 0.05), math.max(s.Z, 0.05))
-	part.CFrame = node.cf * scaled(b, cf)
-	weldTo(node, part)
-	part.Parent = b.model
-end
-
--- An ellipsoid.
-local function ball(b: Builder, node: Node, name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?): BasePart
-	local part = Instance.new("Part")
-	setup(part, name, color, material)
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = part
-	place(b, node, part, size, cf)
-	return part
-end
-
-local function wedge(b: Builder, node: Node, name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?): BasePart
-	local part = Instance.new("WedgePart")
-	setup(part, name, color, material)
-	place(b, node, part, size, cf)
-	return part
-end
-
--- A long ellipsoid stretched between two points.
-local function bone(b: Builder, node: Node, name: string, from: Vector3, to: Vector3, thickness: number, color: Color3, material: Enum.Material?): BasePart
-	local length = (to - from).Magnitude
-	return ball(b, node, name, V3(thickness, thickness, length * 1.12 + thickness * 0.7), CFrame.lookAt((from + to) / 2, to), color, material)
-end
-
--- A straight rod between two points, for things that must visibly join up.
-local function rod(b: Builder, node: Node, name: string, from: Vector3, to: Vector3, thickness: number, color: Color3, material: Enum.Material?): BasePart
-	local part = Instance.new("Part")
-	setup(part, name, color, material)
-	part.Shape = Enum.PartType.Cylinder -- cylinders lie along X
-	local length = (to - from).Magnitude + thickness * 0.25
-	place(b, node, part, V3(length, thickness, thickness), CFrame.lookAt((from + to) / 2, to) * CFrame.Angles(0, rad(90), 0))
-	return part
-end
-
--- A flat triangle made of two wedges.
-local function triangle(b: Builder, node: Node, name: string, p1: Vector3, p2: Vector3, p3: Vector3, thickness: number, color: Color3, material: Enum.Material?)
-	local ab, ac, bc = p2 - p1, p3 - p1, p3 - p2
-	local abd, acd, bcd = ab:Dot(ab), ac:Dot(ac), bc:Dot(bc)
-	if abd > acd and abd > bcd then
-		p3, p1 = p1, p3
-	elseif acd > bcd and acd > abd then
-		p1, p2 = p2, p1
+local function planFor(t: Dragon.Traits): Plan
+	local known = plans[t.seed]
+	if known then
+		return known
 	end
-	ab, ac, bc = p2 - p1, p3 - p1, p3 - p2
-	local cross = ac:Cross(ab)
-	if cross.Magnitude < 0.001 then
-		return
+	local root: Node = { grid = Voxel.New(CUBE), cf = CF(), kind = "Root", side = 0, index = 0 }
+	local look: Look = { t = t, skin = makeSkin(t), rng = Rng.new(t.detail), nodes = { root }, root = root }
+	local height, saddle, length
+	if t.body == "Serpent" then
+		height, saddle, length = buildSerpent(look)
+	else
+		height, saddle, length = buildStandard(look)
 	end
-	local right = cross.Unit
-	local up = bc:Cross(right).Unit
-	local back = bc.Unit
-	local height = math.abs(ab:Dot(up))
-	wedge(b, node, name, V3(thickness, height, math.abs(ab:Dot(back))), CFrame.fromMatrix((p1 + p2) / 2, right, up, back), color, material)
-	wedge(b, node, name, V3(thickness, height, math.abs(ac:Dot(back))), CFrame.fromMatrix((p1 + p3) / 2, -right, up, -back), color, material)
-end
-
--- A movable joint: parts attached to the returned node swing with it.
-local function joint(b: Builder, parent: Node, kind: string, side: number, index: number, cf: CFrame): Node
-	local part = Instance.new("Part")
-	setup(part, "Joint" .. kind, BLACK)
-	part.Transparency = 1
-	part.Size = V3(0.1, 0.1, 0.1)
-	part.CFrame = parent.cf * scaled(b, cf)
-	local weld = weldTo(parent, part)
-	part.Parent = b.model
-	table.insert(b.joints, { weld = weld, base = weld.C0, kind = kind, side = side, index = index })
-	return { part = part, cf = part.CFrame }
-end
-
-----------------------------------------------------------------------
--- Pieces
-----------------------------------------------------------------------
-type Look = { t: Dragon.Traits, skin: Enum.Material, shine: Enum.Material, rng: Rng.Rng }
-
--- One bump of the crest, growing out of a spine point (+Y is outward).
-local function crest(b: Builder, node: Node, look: Look, cf: CFrame, size: number)
-	local t = look.t
-	local kind = t.crest
-	local h = size * t.crestSize
-	if kind == "Spikes" then
-		wedge(b, node, "Crest", V3(0.22, h * 1.1, h * 0.8), cf * CF(0, h * 0.4, 0) , t.accent, look.shine)
-	elseif kind == "Plates" then
-		ball(b, node, "Crest", V3(0.25, h * 1.5, h * 1.15), cf * CF(0, h * 0.4, 0) * CFrame.Angles(rad(-20), 0, 0), t.accent, look.shine)
-	elseif kind == "Sail" then
-		ball(b, node, "Crest", V3(0.16, h * 2.3, h * 1.7), cf * CF(0, h * 0.35, 0), t.wingColor, look.skin)
-	elseif kind == "Mane" then
-		ball(b, node, "Crest", V3(h * 0.75, h * 0.7, h * 1.2), cf * CF(0, h * 0.2, 0) * CFrame.Angles(rad(-30), 0, 0), t.accent, Enum.Material.Fabric)
-	elseif kind == "Gems" then
-		local part = Instance.new("Part")
-		setup(part, "Crest", t.accent, look.shine)
-		place(b, node, part, V3(h * 0.42, h * 1.2, h * 0.42), cf * CF(0, h * 0.35, 0) * CFrame.Angles(rad(-18), rad(45), 0))
-	elseif kind == "Toadstools" then
-		ball(b, node, "Stalk", V3(h * 0.25, h * 0.8, h * 0.25), cf * CF(0, h * 0.3, 0), BONE)
-		ball(b, node, "Crest", V3(h * 0.85, h * 0.5, h * 0.85), cf * CF(0, h * 0.7, 0), t.accent, look.shine)
+	local pieces: { PieceBoxes } = {}
+	for i, node in look.nodes do
+		pieces[i] = {
+			cf = node.cf, kind = node.kind, side = node.side, index = node.index,
+			parent = node.parent and table.find(look.nodes, node.parent), boxes = node.grid:Boxes(),
+		}
 	end
-end
-
-local function horn(b: Builder, head: Node, look: Look, side: number, row: number)
-	local t = look.t
-	local kind = t.horns
-	local size = t.hornSize * (1 - (row - 1) * 0.25)
-	local start = V3(side * (0.45 + (row - 1) * 0.22), 0.6 - (row - 1) * 0.28, 0.2 + (row - 1) * 0.3)
-	local color = if t.glow then t.accent else BONE:Lerp(t.accent, 0.25)
-	local material = look.shine
-	local function chain(points: { Vector3 }, thickness: number)
-		for i = 1, #points - 1 do
-			rod(b, head, "Horn", start + points[i] * size, start + points[i + 1] * size, thickness * size * (1 - (i - 1) / #points), color, material)
-		end
-		local width = thickness * size * (1 - (#points - 2) / #points)
-		ball(b, head, "Horn", V3(width, width, width), CF(start + points[#points] * size), color, material)
+	local plan: Plan = { pieces = pieces, height = height, saddle = saddle, length = length }
+	planCount += 1
+	if planCount > 150 then
+		table.clear(plans)
+		planCount = 1
 	end
-	if kind == "Straight" then
-		chain({ V3(0, 0, 0), V3(side * 0.15, 0.7, 0.25), V3(side * 0.25, 1.4, 0.4) }, 0.42)
-	elseif kind == "Swept" then
-		chain({ V3(0, 0, 0), V3(side * 0.2, 0.4, 0.7), V3(side * 0.3, 0.55, 1.5), V3(side * 0.25, 0.95, 2.1) }, 0.42)
-	elseif kind == "Ram" then
-		chain({ V3(0, 0, 0), V3(side * 0.45, 0.3, 0.5), V3(side * 0.85, -0.15, 0.85), V3(side * 0.95, -0.75, 0.4), V3(side * 1.05, -0.7, -0.2) }, 0.55)
-	elseif kind == "Antler" then
-		chain({ V3(0, 0, 0), V3(side * 0.35, 0.7, 0.3), V3(side * 0.75, 1.5, 0.35) }, 0.3)
-		if row == 1 then
-			rod(b, head, "Horn", start + V3(side * 0.3, 0.65, 0.3) * size, start + V3(side * 0.95, 0.9, -0.1) * size, 0.2 * size, color, material)
-			rod(b, head, "Horn", start + V3(side * 0.5, 1.0, 0.3) * size, start + V3(side * 0.35, 1.7, -0.1) * size, 0.2 * size, color, material)
-		end
-	elseif kind == "Nubs" then
-		ball(b, head, "Horn", V3(0.4, 0.6, 0.4) * size, CF(start + V3(0, 0.15, 0)), color, material)
-	end
-end
-
-local function buildHead(b: Builder, neck: Node, look: Look, index: number, cf: CFrame, size: number)
-	local t = look.t
-	local node = joint(b, neck, "Head", 0, index, cf)
-	-- Heads are drawn at their own scale.
-	local head: Builder = { model = b.model, scale = b.scale * size, joints = b.joints, root = b.root }
-	local snout = t.snout
-
-	ball(head, node, "Skull", V3(1.75, 1.6, 1.85), CF(0, 0.15, 0), t.main, look.skin)
-	ball(head, node, "Snout", V3(1.25, 0.85, 1.4 + snout), CF(0, -0.02, -0.75 - snout * 0.35), t.main, look.skin)
-	ball(head, node, "Jaw", V3(1.1, 0.5, 1.2 + snout), CF(0, -0.42, -0.6 - snout * 0.35), t.belly, look.skin)
-	for _, side in { -1, 1 } do
-		ball(head, node, "Nostril", V3(0.17, 0.14, 0.2), CF(side * 0.24, 0.23, -1.18 - snout * 0.7), BLACK)
-		ball(head, node, "Cheek", V3(0.5, 0.42, 0.5), CF(side * 0.66, -0.12, -0.35), t.belly, look.skin)
-
-		-- Eyes
-		local eye = if t.eyes == "Huge" then 0.78 elseif t.eyes == "Fierce" then 0.55 else 0.64
-		local at = CF(side * 0.6, 0.42, -0.52)
-		ball(head, node, "Eye", V3(eye * 0.75, eye, eye), at, WHITE)
-		ball(head, node, "Iris", V3(eye * 0.55, eye * 0.78, eye * 0.7), at * CF(side * eye * 0.13, 0, -eye * 0.2), t.eyeColor)
-		ball(head, node, "Pupil", V3(eye * 0.4, eye * 0.55, eye * 0.42), at * CF(side * eye * 0.2, 0, -eye * 0.35), BLACK)
-		ball(head, node, "Glint", V3(0.13, 0.13, 0.13), at * CF(side * eye * 0.3, eye * 0.2, -eye * 0.42), WHITE, Enum.Material.Neon)
-		if t.eyes == "Fierce" then
-			ball(head, node, "Brow", V3(0.3, 0.24, 0.95), at * CF(side * 0.06, eye * 0.5, -0.05) * CFrame.Angles(rad(-20), 0, 0), t.main, look.skin)
-		elseif t.eyes == "Sleepy" then
-			ball(head, node, "Lid", V3(eye * 0.85, eye * 0.6, eye * 1.08), at * CF(side * 0.02, eye * 0.27, -0.02), t.main, look.skin)
-		end
-
-		-- Ears
-		ball(head, node, "Ear", V3(0.16, 0.5, 1.0), CF(side * 0.95, 0.35, 0.55) * CFrame.Angles(rad(25), side * rad(35), 0), t.wingColor, look.skin)
-
-		if t.horns ~= "Unicorn" then
-			for row = 1, t.hornPairs do
-				horn(head, node, look, side, row)
-			end
-		end
-		if t.whiskers then
-			local from = V3(side * 0.45, -0.1, -1.1 - snout * 0.6)
-			bone(head, node, "Whisker", from, from + V3(side * 0.9, -0.25, 0.3), 0.12, t.accent, look.shine)
-			bone(head, node, "Whisker", from + V3(side * 0.9, -0.25, 0.3), from + V3(side * 1.4, 0.15, 0.95), 0.09, t.accent, look.shine)
-		end
-	end
-	if t.horns == "Unicorn" then
-		for i = 0, 3 do
-			local width = 0.46 - i * 0.1
-			ball(head, node, "Horn", V3(width, 0.75, width) * t.hornSize, CF(0, 0.85 + i * 0.42 * t.hornSize, -0.42 - i * 0.2 * t.hornSize) * CFrame.Angles(rad(-25), 0, 0), if i % 2 == 0 then t.accent else BONE, look.shine)
-		end
-	end
-	if t.halo then
-		for i = 1, 10 do
-			local angle = i / 10 * math.pi * 2
-			ball(head, node, "Halo", V3(0.3, 0.16, 0.3), CF(math.cos(angle) * 1.15, 2.6, 0.3 + math.sin(angle) * 1.15), t.accent, Enum.Material.Neon)
-		end
-	end
-end
-
--- A neck curving up and forward from `cf`, with a head on the end.
-local function buildNeck(b: Builder, body: Node, look: Look, index: number, cf: CFrame, length: number, thickness: number, headSize: number)
-	local t = look.t
-	local node = joint(b, body, "Neck", 0, index, cf)
-	local count = math.clamp(math.floor(length / (thickness * 0.42)), 3, 8)
-	for i = 0, count do
-		local a = i / count
-		local at = V3(0, length * 0.85 * a, -length * (0.55 * a + 0.25 * a * a))
-		local width = thickness * (1 - 0.3 * a)
-		ball(b, node, "Neck", V3(width, width * 1.05, width * 1.05), CF(at), t.main, look.skin)
-		if i > 0 then
-			ball(b, node, "Throat", V3(width * 0.72, width * 0.8, width * 0.7), CF(at + V3(0, -width * 0.12, -width * 0.25)), t.belly, look.skin)
-		end
-		if i % 2 == 1 or count < 5 then
-			crest(b, node, look, CF(at) * CFrame.Angles(rad(48), 0, 0) * CF(0, width * 0.42, 0), 0.65)
-		end
-	end
-	buildHead(b, node, look, index, CF(0, length * 0.85 + 0.2, -length * 0.8 - 0.35 * headSize), headSize)
-end
-
-local function buildTail(b: Builder, body: Node, look: Look, cf: CFrame, length: number, thickness: number)
-	local t = look.t
-	local node = body
-	local at = cf
-	local pieces = 4
-	local step = length / pieces
-	for j = 1, pieces do
-		node = joint(b, node, "Tail", 0, j, at)
-		for k = 0, 1 do
-			local a = (j - 1 + k * 0.5) / pieces
-			local width = thickness * (1 - 0.8 * a)
-			ball(b, node, "Tail", V3(width, width, step * 0.95), CF(0, 0, step * (k * 0.5 + 0.25)), t.main, look.skin)
-			if t.pattern == "Bands" and k == 0 then
-				ball(b, node, "Band", V3(width * 1.06, width * 1.06, step * 0.3), CF(0, 0, step * 0.4), t.accent, look.skin)
-			end
-			if width > 0.5 then
-				crest(b, node, look, CF(0, width * 0.42, step * (k * 0.5 + 0.25)), 0.35 + width * 0.35)
-			end
-		end
-		at = CF(0, 0, step)
-	end
-
-	local tip = CF(0, 0, step)
-	local kind = t.tail
-	if kind == "Spade" then
-		triangle(b, node, "TailTip", V3(-0.95, 0, step + 0.1), V3(0.95, 0, step + 0.1), V3(0, 0, step + 1.7), 0.2, t.accent, look.shine)
-	elseif kind == "Club" then
-		ball(b, node, "TailTip", V3(1.4, 1.2, 1.5), tip * CF(0, 0, 0.3), t.accent, look.shine)
-		for i = 1, 4 do
-			local angle = i / 4 * math.pi * 2
-			ball(b, node, "TailTip", V3(0.4, 0.4, 0.4), tip * CF(math.cos(angle) * 0.7, math.sin(angle) * 0.6, 0.35), BONE)
-		end
-	elseif kind == "Fan" then
-		for i = -2, 2 do
-			ball(b, node, "TailTip", V3(0.6, 0.14, 2.1), tip * CFrame.Angles(0, rad(i * 24), 0) * CF(0, 0, 0.9), if i % 2 == 0 then t.wingColor else t.accent, look.shine)
-		end
-	elseif kind == "Fork" then
-		for _, side in { -1, 1 } do
-			bone(b, node, "TailTip", V3(0, 0, step), V3(side * 0.7, 0, step + 0.8), 0.4, t.main, look.skin)
-			bone(b, node, "TailTip", V3(side * 0.7, 0, step + 0.8), V3(side * 0.6, 0.1, step + 1.8), 0.3, t.accent, look.shine)
-		end
-	elseif kind == "Tuft" then
-		ball(b, node, "TailTip", V3(1.0, 1.0, 1.7), tip * CF(0, 0.05, 0.5), t.accent, Enum.Material.Fabric)
-		ball(b, node, "TailTip", V3(0.6, 0.6, 1.2), tip * CF(0, 0.2, 1.3), t.belly, Enum.Material.Fabric)
-	else -- Spikes
-		for i = 0, 1 do
-			for _, side in { -1, 1 } do
-				bone(b, node, "TailTip", V3(0, 0, step - i * 0.6), V3(side * 1.2, 0.7, step + 0.5 - i * 0.6), 0.32, BONE)
-			end
-		end
-	end
-end
-
--- One wing. The shoulder is the node's origin; +X (times side) is outward.
-local function buildWing(b: Builder, body: Node, look: Look, side: number, index: number, cf: CFrame, span: number)
-	local t = look.t
-	local color, boneColor = t.wingColor, t.main
-	local inner = joint(b, body, "Wing", side, index, cf)
-	local function p(x: number, y: number, z: number): Vector3
-		return V3(side * x * span, y * span, z * span)
-	end
-	local wrist = p(0.42, 0.06, -0.12)
-	local outer = joint(b, inner, "WingTip", side, index, CF(wrist))
-	bone(b, inner, "WingArm", V3(0, 0, 0), wrist, 0.5, boneColor, look.skin)
-
-	local kind = t.wings
-	if kind == "Bat" or kind == "Ragged" then
-		local ragged = kind == "Ragged"
-		local tips = { p(0.62, 0, -0.02), p(0.5, 0, 0.3), p(0.24, 0, 0.52) }
-		local origin = p(0, 0, 0)
-		for i, tip in tips do
-			bone(b, outer, "WingFinger", origin, tip, 0.2, boneColor, look.skin)
-			if i > 1 then
-				local before = tips[i - 1]
-				local middle = (before + tip) / 2 * (if ragged then 0.5 else 0.8)
-				triangle(b, outer, "Membrane", origin, before, middle, 0.12, color, look.shine)
-				triangle(b, outer, "Membrane", origin, middle, tip, 0.12, color, look.shine)
-			end
-		end
-		local trail = p(0.05, -0.02, 0.4)
-		local last = wrist + tips[3]
-		local scoop = (trail + last) / 2 - p(0, 0, if ragged then 0.22 else 0.08)
-		triangle(b, inner, "Membrane", V3(0, 0, 0), wrist, scoop, 0.12, color, look.shine)
-		triangle(b, inner, "Membrane", V3(0, 0, 0), scoop, trail, 0.12, color, look.shine)
-		triangle(b, outer, "Membrane", origin, tips[3], scoop - wrist, 0.12, color, look.shine)
-		ball(b, outer, "WingClaw", V3(0.22, 0.22, 0.7), CF(0, 0.05, -0.35), BONE)
-	elseif kind == "Feather" then
-		for i = 0, 3 do
-			local x = i / 3 * 0.4
-			ball(b, inner, "Plume", V3(0.17 * span, 0.12, 0.46 * span), CF(p(x, 0.01, 0.17 - x * 0.2)), if i % 2 == 0 then color else color:Lerp(t.belly, 0.35), look.shine)
-		end
-		for i = 0, 5 do
-			local yaw = side * rad(88 - i * 17)
-			local length = span * (0.68 - i * 0.045)
-			ball(b, outer, "Plume", V3(0.13 * span, 0.12, length), CFrame.Angles(0, yaw, 0) * CF(0, i * 0.03, length * 0.45), if i % 2 == 0 then color else color:Lerp(t.accent, 0.5), look.shine)
-		end
-	elseif kind == "Petal" then
-		ball(b, outer, "Petal", V3(0.8 * span, 0.14, 0.52 * span), CF(p(0.24, 0, 0)) * CFrame.Angles(0, side * rad(18), 0), color, look.shine)
-		ball(b, outer, "Petal", V3(0.5 * span, 0.13, 0.5 * span), CF(p(0.04, -0.02, 0.3)) * CFrame.Angles(0, side * rad(-35), 0), color:Lerp(t.belly, 0.4), look.shine)
-		ball(b, outer, "PetalSpot", V3(0.24 * span, 0.2, 0.2 * span), CF(p(0.36, 0, -0.03)), t.accent, look.shine)
-		ball(b, outer, "PetalSpot", V3(0.15 * span, 0.2, 0.15 * span), CF(p(0.06, -0.02, 0.36)), t.accent, look.shine)
-		ball(b, inner, "Petal", V3(0.42 * span, 0.13, 0.34 * span), CF(p(0.2, 0, 0.08)), color, look.shine)
-	else -- Shard
-		for i = 0, 4 do
-			local angle = rad(-4 + i * 24)
-			local out = V3(side * math.cos(angle), 0, math.sin(angle))
-			local across = V3(-out.Z, 0, out.X) * 0.075 * span
-			local length = span * (0.66 - i * 0.07)
-			local start = out * 0.08 * span
-			triangle(b, outer, "Shard", start + across, start - across, out * length, 0.22, if i % 2 == 0 then color else t.accent, Enum.Material.Glass)
-		end
-		for i = 0, 2 do
-			local x = 0.06 + i * 0.13
-			triangle(b, inner, "Shard", p(x - 0.06, 0, 0), p(x + 0.06, 0, -0.02), p(x, 0, 0.38 - i * 0.04), 0.22, if i % 2 == 0 then t.accent else color, Enum.Material.Glass)
-		end
-	end
-end
-
-local function buildLeg(b: Builder, body: Node, look: Look, side: number, index: number, cf: CFrame, length: number, thickness: number)
-	local t = look.t
-	local node = joint(b, body, "Leg", side, index, cf)
-	local back = if index % 2 == 0 then 1 else -1 -- which way the knee bends
-	local knee = V3(side * 0.15, -length * 0.48, -back * length * 0.16)
-	local foot = V3(side * 0.15, -length + 0.22, back * length * 0.04)
-	ball(b, node, "Thigh", V3(thickness * 1.15, length * 0.75, thickness * 1.5), CF(side * 0.05, -length * 0.18, 0), t.main, look.skin)
-	rod(b, node, "Shin", knee, foot, thickness * 0.6, t.main, look.skin)
-	ball(b, node, "Knee", V3(thickness, thickness, thickness) * 0.8, CF(knee), t.main, look.skin)
-	ball(b, node, "Foot", V3(thickness * 0.95, 0.5, thickness * 1.35), CF(foot + V3(0, 0.02, -thickness * 0.3)), t.main, look.skin)
-	for toe = -1, 1 do
-		ball(b, node, "Claw", V3(0.2, 0.24, 0.42), CF(foot + V3(toe * thickness * 0.3, -0.08, -thickness * 0.95)), BONE)
-	end
-end
-
--- Spots scattered over the top of an ellipsoid.
-local function spots(b: Builder, node: Node, look: Look, center: Vector3, size: Vector3)
-	local t, rng = look.t, look.rng
-	local count, low, high, color = 0, 0, 0, t.accent
-	if t.pattern == "Spots" then
-		count, low, high = 9, 0.5, 0.95
-	elseif t.pattern == "Dapple" then
-		count, low, high, color = 16, 0.25, 0.5, t.main:Lerp(WHITE, 0.55)
-	elseif t.pattern == "Bands" then
-		for i = -1, 1 do
-			local z = i * 0.27
-			local ring = math.sqrt(1 - (z * 2) ^ 2)
-			ball(b, node, "Band", V3(size.X * ring * 1.03, size.Y * ring * 1.03, size.Z * 0.12), CF(center + V3(0, 0, z * size.Z)), t.accent, look.skin)
-		end
-		return
-	end
-	for _ = 1, count do
-		local around = rng:Range(rad(-15), rad(195))
-		local along = rng:Range(rad(-55), rad(55))
-		local normal = V3(math.cos(around) * math.cos(along), math.sin(around) * math.cos(along), math.sin(along))
-		local at = center + V3(normal.X * size.X, normal.Y * size.Y, normal.Z * size.Z) * 0.485
-		local width = rng:Range(low, high)
-		ball(b, node, "Spot", V3(width, width, 0.18), CFrame.lookAt(at, at + normal), color, look.shine)
-	end
-end
-
-----------------------------------------------------------------------
--- Body plans
-----------------------------------------------------------------------
-local PLANS = {
-	Drake = { body = V3(3.3, 3.1, 6), leg = 2.9, legs = 4, neck = 2.7, neckWidth = 1.75, tail = 7, tailWidth = 1.9, span = 9.5, head = 1.15 },
-	Wyvern = { body = V3(2.7, 2.8, 5.2), leg = 3.2, legs = 2, neck = 2.6, neckWidth = 1.45, tail = 7.5, tailWidth = 1.6, span = 12.5, head = 1.1, pitch = 18 },
-	Chonk = { body = V3(5.6, 5.2, 6), leg = 1.6, legs = 4, neck = 0.9, neckWidth = 2.7, tail = 4.2, tailWidth = 2.4, span = 6.5, head = 1.5 },
-	Hydra = { body = V3(4.1, 3.4, 6), leg = 2.6, legs = 4, neck = 3, neckWidth = 1.3, tail = 6.5, tailWidth = 2.1, span = 9.5, head = 0.85, necks = 3 },
-	Strider = { body = V3(2.3, 2.5, 4.8), leg = 4.9, legs = 4, neck = 3.9, neckWidth = 1.2, tail = 5.5, tailWidth = 1.15, span = 9, head = 0.95 },
-}
-
-local function buildStandard(b: Builder, look: Look): (number, number, number)
-	local t = look.t
-	local plan = PLANS[t.body] :: any
-	local size = V3(plan.body.X * t.girth, plan.body.Y * (0.6 + t.girth * 0.4), plan.body.Z)
-	local leg = plan.leg * t.leg
-	local height = leg + size.Y * 0.28
-	b.root.cf = CF(0, height * b.scale, 0)
-	b.root.part.CFrame = b.root.cf
-	local root = b.root
-	local pitch = CFrame.Angles(rad(plan.pitch or 0), 0, 0)
-
-	ball(b, root, "Body", size, pitch, t.main, look.skin)
-	ball(b, root, "Chest", V3(size.X * 0.98, size.Y * 0.98, size.Z * 0.55), pitch * CF(0, size.Y * 0.05, -size.Z * 0.24), t.main, look.skin)
-	ball(b, root, "Hips", V3(size.X * 0.9, size.Y * 0.88, size.Z * 0.5), pitch * CF(0, 0, size.Z * 0.25), t.main, look.skin)
-	ball(b, root, "Belly", V3(size.X * 0.82, size.Y * 0.8, size.Z * 0.92), pitch * CF(0, -size.Y * 0.14, -size.Z * 0.06), t.belly, look.skin)
-	spots(b, root, look, V3(0, 0, 0), size)
-	for i = 0, 3 do
-		local z = (i / 3 - 0.5) * 0.72
-		local y = math.sqrt(1 - (z * 2) ^ 2) * 0.5
-		if i ~= 1 then -- leave a gap for the rider
-			crest(b, root, look, pitch * CF(0, y * size.Y - 0.08, z * size.Z), 1.1)
-		end
-	end
-
-	for i = 1, plan.legs do
-		local side = if i % 2 == 1 then -1 else 1
-		local front = plan.legs == 4 and i <= 2
-		local z = if plan.legs == 2 then size.Z * 0.12 elseif front then -size.Z * 0.27 else size.Z * 0.28
-		local thick = if plan.legs == 2 then 1.5 elseif t.body == "Strider" then 0.85 else 1.25
-		buildLeg(b, root, look, side, if front then 1 else 2, CF(side * size.X * 0.34, leg - height, z), leg, thick)
-	end
-
-	local necks = plan.necks or 1
-	local front = (pitch * CF(0, size.Y * 0.2, -size.Z * 0.42)).Position
-	for i = 1, necks do
-		local spread = i - (necks + 1) / 2
-		local length = plan.neck * t.neck * (1 - math.abs(spread) * 0.18)
-		local cf = CF(front + V3(spread * size.X * 0.28, 0, math.abs(spread) * 0.3)) * CFrame.Angles(0, rad(-spread * 32), rad(-spread * 16))
-		buildNeck(b, root, look, i, cf, length, plan.neckWidth, plan.head * t.headSize)
-	end
-
-	local rear = (pitch * CF(0, size.Y * 0.05, size.Z * 0.44)).Position
-	buildTail(b, root, look, CF(rear) * CFrame.Angles(rad(12), 0, 0), plan.tail * t.tailLength, plan.tailWidth)
-
-	local span = plan.span * t.wingSpan * 0.76
-	for _, side in { -1, 1 } do
-		local at = (pitch * CF(side * size.X * 0.36, size.Y * 0.36, -size.Z * 0.16)).Position
-		buildWing(b, root, look, side, 1, CF(at), span)
-		if t.extraWings then
-			buildWing(b, root, look, side, 2, CF(at + V3(0, -0.15, size.Z * 0.36)), span * 0.65)
-		end
-	end
-	return height, size.Y * 0.5, size.Z + plan.tail * t.tailLength + plan.neck * t.neck
-end
-
--- Serpents have no legs: a long body that loops through the air.
-local function buildSerpent(b: Builder, look: Look): (number, number, number)
-	local t = look.t
-	local width = 2.1 * t.girth
-	local height = 3.4
-	b.root.cf = CF(0, height * b.scale, 0)
-	b.root.part.CFrame = b.root.cf
-	local root = b.root
-	local length = 7
-	local count = 9
-	for i = 0, count do
-		local a = i / count
-		local at = V3(0, math.sin(a * math.pi) * 0.7, (a - 0.5) * length)
-		ball(b, root, "Body", V3(width, width, 1.6), CF(at), t.main, look.skin)
-		ball(b, root, "Belly", V3(width * 0.8, width * 0.8, 1.4), CF(at - V3(0, width * 0.14, 0)), t.belly, look.skin)
-		if i % 2 == 1 and i ~= 3 then
-			crest(b, root, look, CF(at + V3(0, width * 0.44, 0)), 0.95)
-		end
-	end
-	spots(b, root, look, V3(0, 0.35, 0), V3(width * 1.05, width * 1.15, length))
-	for i, z in { -length * 0.3, length * 0.32 } do
-		for _, side in { -1, 1 } do
-			buildLeg(b, root, look, side, i, CF(side * width * 0.38, -width * 0.2, z), 1.5, 0.6)
-		end
-	end
-	buildNeck(b, root, look, 1, CF(0, 0.1, -length * 0.47), 2.6 * t.neck, width * 0.95, 1.1 * t.headSize)
-	buildTail(b, root, look, CF(0, 0, length * 0.47) * CFrame.Angles(rad(6), 0, 0), 9 * t.tailLength, width * 0.95)
-	for _, side in { -1, 1 } do
-		buildWing(b, root, look, side, 1, CF(side * width * 0.38, width * 0.4 + 0.5, -length * 0.16), 6.4 * t.wingSpan)
-		if t.extraWings then
-			buildWing(b, root, look, side, 2, CF(side * width * 0.38, width * 0.4, length * 0.3), 3.4 * t.wingSpan)
-		end
-	end
-	return height, width * 0.5 + 0.6, length + 9 * t.tailLength + 2.6 * t.neck
+	plans[t.seed] = plan
+	return plan
 end
 
 function DragonArt.Build(t: Dragon.Traits, scale: number?): Rig
 	local s = (scale or 1) * t.size
+	local plan = planFor(t)
 	local model = Instance.new("Model")
 	model.Name = "Dragon"
-	local rootPart = Instance.new("Part")
-	setup(rootPart, "Root", BLACK)
-	rootPart.Transparency = 1
-	rootPart.Size = V3(1, 1, 1)
-	rootPart.Anchored = true
-	rootPart.Parent = model
-	model.PrimaryPart = rootPart
-
-	local b: Builder = { model = model, scale = s, joints = {}, root = { part = rootPart, cf = CF() } }
-	local look: Look = {
-		t = t,
-		skin = if t.element == "Stone" then Enum.Material.Slate elseif t.element == "Crystal" then Enum.Material.Glass else Enum.Material.SmoothPlastic,
-		shine = if t.glow then Enum.Material.Neon else Enum.Material.SmoothPlastic,
-		rng = Rng.new(t.detail),
-	}
-	local height, saddle, length
-	if t.body == "Serpent" then
-		height, saddle, length = buildSerpent(b, look)
-	else
-		height, saddle, length = buildStandard(b, look)
+	local joints: { Joint } = {}
+	local hubs: { BasePart } = {}
+	local at: { CFrame } = {}
+	for i, piece in plan.pieces do
+		-- An invisible hub for each piece; its cubes are welded on.
+		local hub = Instance.new("Part")
+		setup(hub, if i == 1 then "Root" else "Joint" .. piece.kind)
+		hub.Transparency = 1
+		hub.Size = if i == 1 then V3(1, 1, 1) else V3(0.1, 0.1, 0.1)
+		local offset = piece.cf.Rotation + piece.cf.Position * s
+		local parent = piece.parent
+		if parent then
+			at[i] = at[parent] * offset
+			local weld = Instance.new("Weld")
+			weld.Part0 = hubs[parent]
+			weld.Part1 = hub
+			weld.C0 = offset
+			weld.Parent = hub
+			table.insert(joints, { weld = weld, base = offset, kind = piece.kind, side = piece.side, index = piece.index })
+		else
+			at[i] = offset
+			hub.Anchored = true
+			model.PrimaryPart = hub
+		end
+		hub.CFrame = at[i]
+		hub.Parent = model
+		hubs[i] = hub
+		for _, box in piece.boxes do
+			local part = Instance.new("Part")
+			setup(part, piece.kind)
+			part.Size = box.size * s
+			part.Color = box.paint.color
+			part.Material = box.paint.material
+			local cf = CF(box.center * s)
+			part.CFrame = at[i] * cf
+			local weld = Instance.new("Weld")
+			weld.Part0 = hub
+			weld.Part1 = part
+			weld.C0 = cf
+			weld.Parent = part
+			part.Parent = model
+		end
 	end
-	return { model = model, root = rootPart, joints = b.joints, height = height * s, saddle = saddle * s, length = length * s }
+	return { model = model, root = hubs[1], joints = joints, height = plan.height * s, saddle = plan.saddle * s, length = plan.length * s }
 end
 
 ----------------------------------------------------------------------
@@ -565,39 +625,60 @@ end
 function DragonArt.BuildEgg(look: number, scale: number?): Model
 	local rng = Rng.new(look)
 	local s = scale or 1
-	local model = Instance.new("Model")
-	model.Name = "Egg"
 	local base = Color3.fromHSV(rng:Next(), rng:Range(0.3, 0.7), rng:Range(0.75, 1))
-	local mark = Color3.fromHSV(rng:Next(), rng:Range(0.5, 0.9), rng:Range(0.6, 1))
-	local function egg(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?): BasePart
-		local part = Instance.new("Part")
-		setup(part, name, color, material)
-		part.Size = size * s
-		part.CFrame = cf.Rotation + cf.Position * s
-		part.Anchored = true
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = Enum.MeshType.Sphere
-		mesh.Parent = part
-		part.Parent = model
-		return part
+	local mark = paint(Color3.fromHSV(rng:Next(), rng:Range(0.5, 0.9), rng:Range(0.6, 1)))
+	local shell, shade = paint(base), paint(base:Lerp(Color3.new(0, 0, 0), 0.12))
+
+	-- Half-widths of each layer, bottom to top.
+	local LAYERS = { 2, 3, 4, 4, 4, 4, 3, 3, 2, 1 }
+	local grid = Voxel.New(EGG_CUBE)
+	for y, r in LAYERS do
+		local p = if y <= 2 then shade else shell
+		grid:Block(-r, y, -r + 1, r, y, r - 1, p)
+		grid:Block(-r + 1, y, -r, r - 1, y, r, p)
 	end
-	model.PrimaryPart = egg("Shell", V3(2.4, 2.6, 2.4), CF(0, 1.3, 0), base)
-	egg("Top", V3(2.05, 2.7, 2.05), CF(0, 1.75, 0), base)
 	local style = rng:Int(1, 3)
 	if style == 1 then
 		for _ = 1, 9 do
-			local yaw, pitch = rng:Range(0, math.pi * 2), rng:Range(-0.5, 0.9)
-			local normal = V3(math.cos(yaw) * math.cos(pitch), math.sin(pitch), math.sin(yaw) * math.cos(pitch))
-			local at = V3(0, 1.45, 0) + V3(normal.X * 1.13, normal.Y * 1.45, normal.Z * 1.13)
-			local width = rng:Range(0.35, 0.75)
-			egg("Mark", V3(width, width, 0.2), CFrame.lookAt(at, at + normal), mark)
+			local y, along = rng:Int(3, 9), rng:Int(-2, 2)
+			local out = LAYERS[y] * (if rng:Chance(0.5) then 1 else -1)
+			if rng:Chance(0.5) then
+				grid:Block(out, y, along, out, y + 1, along + 1, mark, "paint")
+			else
+				grid:Block(along, y, out, along + 1, y + 1, out, mark, "paint")
+			end
 		end
 	elseif style == 2 then
-		egg("Mark", V3(2.47, 0.35, 2.47), CF(0, 1.25, 0), mark)
-		egg("Mark", V3(2.16, 0.3, 2.16), CF(0, 2.05, 0), mark)
+		-- A zigzag round the middle.
+		for i = -4, 4 do
+			local y = 4 + math.abs(i) % 2
+			grid:Block(i, y, -4, i, y, 4, mark, "paint")
+			grid:Block(-4, y, i, 4, y, i, mark, "paint")
+		end
 	else
-		egg("Mark", V3(1.75, 1.4, 1.75), CF(0, 2.5, 0), mark)
-		egg("Mark", V3(2.1, 1.1, 2.1), CF(0, 0.55, 0), mark)
+		grid:Block(-4, 8, -4, 4, 10, 4, mark, "paint")
+		grid:Block(-4, 3, -4, 4, 3, 4, mark, "paint")
+	end
+
+	local model = Instance.new("Model")
+	model.Name = "Egg"
+	local core = Instance.new("Part")
+	setup(core, "Shell")
+	core.Transparency = 1
+	core.Anchored = true
+	core.Size = V3(1, 1, 1) * s
+	core.CFrame = CF(0, 1.4 * s, 0)
+	core.Parent = model
+	model.PrimaryPart = core
+	for _, box in grid:Boxes() do
+		local part = Instance.new("Part")
+		setup(part, "Cubes")
+		part.Anchored = true
+		part.Size = box.size * s
+		part.Color = box.paint.color
+		part.Material = box.paint.material
+		part.CFrame = CF(box.center * s)
+		part.Parent = model
 	end
 	return model
 end

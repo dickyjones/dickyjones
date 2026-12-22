@@ -2,12 +2,12 @@
 
 A Roblox multiplayer game. Find eggs, hatch dragons nobody else has, fly them around a big island, rent them out for coins, and steal other players' dragons while they aren't looking.
 
-The whole game is code, including the world, the dragons and the menus, so it lives in git and builds with [Rojo](https://rojo.space).
+Everything is built from blocks, voxel style: the dragons, the eggs, the ground, the trees and the town. The whole game is code, including the world, the dragons and the menus, so it lives in git and builds with [Rojo](https://rojo.space).
 
 ## How it plays
 
 - **Hatch:** every player starts with an egg. Each dragon comes from its own secret number, which picks its body, wings, horns, tail, crest, pattern, colours, size, name, speed and power. There are 6 body shapes, 9 elements and 6 rarities, and no two look alike.
-- **Explore:** the island is about 2,800 studs across and different on every server. The town is in the middle, then meadow, then forest, with desert, snow peaks and a volcano round the outside. Farther out means rarer eggs, and caves have the best ones.
+- **Explore:** the island is about 2,800 studs across and different on every server. The town is in the middle, then meadow, then forest, with desert, snow peaks and a volcano round the outside. Farther out means rarer eggs, and caves have the best ones. The ground goes up in 4-stud steps you can jump, and every egg can be reached on foot.
 - **Carry eggs home:** you can hold one at a time. If someone bonks you, you drop it and anyone can take it.
 - **Fly:** press **Ride**. You go where the camera looks. Jump goes up, C goes down and F gets off.
 - **Tame wild dragons:** ride up to one on a dragon with enough power, and pay it some coins. If yours isn't strong enough, rent one that is.
@@ -44,13 +44,18 @@ Nothing costs Robux yet. If you add that later, note that eggs are random: selli
 
 `tests/tools/` has scripts that export dragons, the map and the menus to JSON for drawing outside Roblox.
 
+## Changing the blocks
+
+- `CUBE` at the top of `DragonArt.luau` is the size of a dragon's cubes. Bigger is chunkier and uses fewer parts.
+- `WorldMap.Cell` and `WorldMap.Step` are the width and height of a ground block. The island is about 19,000 parts; smaller cells add a lot more. Keep `Step` under 7 or players can't jump it.
+
 ## Layout
 
 ```
 src/
-  shared/    Config (all the tuning numbers), Dragon (seed to traits), DragonArt (traits to 3D model),
-             DragonAnim, WorldMap (island shape), Rng, Format
-  server/    Main (players, stealing, riding, bonking, requests), World (terrain, caves, town, lairs),
+  shared/    Config (all the tuning numbers), Dragon (seed to traits), DragonArt (traits to voxel model),
+             Voxel (sculpts cubes and merges them into few parts), DragonAnim, WorldMap (island shape), Rng, Format
+  server/    Main (players, stealing, riding, bonking, requests), World (ground blocks, caves, town, lairs),
              Lairs, Eggs, Wild (wild dragons and the stable), Rentals, Anchors, DataService (saving)
   client/    Dragons (draws everything), Flight (controls), Effects (sounds, prompts, guide beam), UI
 ```

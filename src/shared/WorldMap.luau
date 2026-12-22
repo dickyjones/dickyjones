@@ -1,5 +1,6 @@
 -- The shape of the island, worked out from one seed. The server uses it to
--- fill in terrain; clients use it to keep dragons' feet on the ground.
+-- lay the ground blocks; clients use it to keep dragons' feet on the ground.
+-- HeightAt is the smooth shape underneath; GroundAt is the blocky surface.
 --
 -- A flat town sits in the middle with meadow around it, then a ring of
 -- forest. The outer ring is split three ways: desert, snow peaks, volcano.
@@ -15,6 +16,8 @@ WorldMap.VolcanoDistance = 1090
 WorldMap.VolcanoRadius = 300
 WorldMap.CraterRadius = 62
 WorldMap.LavaHeight = 150
+WorldMap.Cell = 12 -- width of a ground block
+WorldMap.Step = 4 -- height of one; players can jump up a single step
 
 export type Map = { ox: number, oz: number, turn: number, volcanoX: number, volcanoZ: number }
 
@@ -137,18 +140,36 @@ function WorldMap.HeightAt(map: Map, x: number, z: number): number
 	return height
 end
 
+-- Ground blocks come in whole steps. Level 4 is the town, 0 is the waterline.
+function WorldMap.LevelAt(map: Map, x: number, z: number): number
+	local cell = WorldMap.Cell
+	return math.round(WorldMap.HeightAt(map, (math.floor(x / cell) + 0.5) * cell, (math.floor(z / cell) + 0.5) * cell) / WorldMap.Step)
+end
+
+-- The top of a level. The waterline is raised a touch so it isn't awash.
+function WorldMap.LevelTop(level: number): number
+	return if level == 0 then 1 else level * WorldMap.Step
+end
+
+function WorldMap.GroundAt(map: Map, x: number, z: number): number
+	return WorldMap.LevelTop(WorldMap.LevelAt(map, x, z))
+end
+
 -- True for dry, fairly flat ground, where eggs, trees and dragons can go.
 function WorldMap.IsGoodGround(map: Map, x: number, z: number): boolean
-	local h = WorldMap.HeightAt(map, x, z)
+	local h = WorldMap.GroundAt(map, x, z)
 	if h < 4 then
 		return false
 	end
 	if (x - map.volcanoX) ^ 2 + (z - map.volcanoZ) ^ 2 < (WorldMap.CraterRadius + 25) ^ 2 then
 		return false
 	end
-	local dx = WorldMap.HeightAt(map, x + 5, z) - h
-	local dz = WorldMap.HeightAt(map, x, z + 5) - h
-	return dx * dx + dz * dz < 25
+	for _, side in { -7, 7 } do
+		if math.abs(WorldMap.GroundAt(map, x + side, z) - h) > WorldMap.Step or math.abs(WorldMap.GroundAt(map, x, z + side) - h) > WorldMap.Step then
+			return false
+		end
+	end
+	return true
 end
 
 return WorldMap
