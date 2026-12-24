@@ -551,11 +551,10 @@ Methods.Workspace = {
 	GetServerTimeNow = function()
 		return EPOCH + Fake.now
 	end,
-	-- The ground is whatever the map says, or the sea.
+	-- The ground is whatever the map says, or the skin of the Spill.
 	Raycast = function(_, from, direction)
-		local seed = Fake.workspace:GetAttribute("MapSeed")
 		local WorldMap = Fake.Shared("WorldMap")
-		local y = math.max(0, WorldMap.GroundAt(WorldMap.New(seed), from.X, from.Z))
+		local y = math.max(0, WorldMap.GroundAt(WorldMap.New(), from.X, from.Z))
 		if from.Y >= y and from.Y + direction.Y <= y then
 			return { Position = V3.new(from.X, y, from.Z) }
 		end
@@ -761,6 +760,9 @@ server.Parent = service("ServerScriptService")
 
 function Fake.Shared(name)
 	return env.require(shared:FindFirstChild(name))
+end
+function Fake.Module(name)
+	return env.require(server:FindFirstChild(name))
 end
 function Fake.StartServer()
 	task.spawn(run(server:FindFirstChild("Main")))

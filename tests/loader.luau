@@ -24,6 +24,10 @@ Loader.globals = {
 }
 
 local cache = {}
+-- Forgets every module, so the next Shared() starts from nothing.
+function Loader.Reset()
+	table.clear(cache)
+end
 
 function Loader.Shared(name: string): any
 	if cache[name] then
