@@ -10,7 +10,7 @@
   };
 
   // ---------- sections live on the hash and behave like channels ----------
-  const views = ["home", "reviews", "news", "boards", "creator"];
+  const views = ["home", "channel", "reviews", "essays", "news", "boards", "creator"], back = ["rules", "backroom"];
   let first = true, osdT;
   function show(v) {
     document.body.dataset.view = v;
@@ -22,11 +22,11 @@
     scrollTo(0, 0);
   }
   function route() {
-    const h = location.hash.slice(1), v = views.includes(h) ? h : "home";
+    const h = location.hash.slice(1), v = views.includes(h) || back.includes(h) ? h : h.startsWith("essay-") ? "essays" : "home";
     if (!first && v === document.body.dataset.view) return;
     if (!first && !reduce && document.startViewTransition) document.startViewTransition(() => show(v)); else show(v);
     if (!first) {
-      $("osd").textContent = "CH " + (views.indexOf(v) + 1); $("osd").classList.add("on");
+      $("osd").textContent = back.includes(v) ? "AV" : "CH " + (views.indexOf(v) + 1); $("osd").classList.add("on");
       clearTimeout(osdT); osdT = setTimeout(() => $("osd").classList.remove("on"), 1800);
     }
     first = false;
@@ -34,7 +34,7 @@
   addEventListener("hashchange", route);
   addEventListener("keydown", e => {
     if (e.target.closest?.("input,textarea,select,dialog") || e.metaKey || e.ctrlKey || e.altKey) return;
-    const n = +e.key; if (n >= 1 && n <= 5) location.hash = views[n - 1];
+    const n = +e.key; if (n >= 1 && n <= views.length) location.hash = views[n - 1];
   });
   // links that open a particular board
   document.addEventListener("click", e => {
@@ -84,33 +84,33 @@
 
   // nominations: shared queue in the artifact database when available, else this browser
   const MKEY = "orbit.noms.v1";
+  const D = window.orbitDesk, said = { device: "saved on this device only", pending: "waiting to be read", "pending review": "saved on this device", approved: "approved", declined: "not this time" };
+  let sent = [];
   function renderMine() {
-    const mine = store.get(MKEY, []);
+    const mine = [...store.get(MKEY, []), ...sent];
     $("myQueue").innerHTML = mine.length
-      ? mine.slice().reverse().map(n => `<li><b>${esc(n.handle)}</b>, ${esc(n.craft)}<br><span class="small">Sent ${esc(new Date(n.ts).toLocaleDateString())}, ${esc(n.status)}</span></li>`).join("")
+      ? mine.slice().reverse().map(n => `<li><b>${esc(n.handle)}</b>, ${esc(n.craft)}<br><span class="small">Sent ${esc(new Date(n.ts).toLocaleDateString())}, ${esc(said[n.status] || n.status)}</span></li>`).join("")
       : `<li>None yet. They'll be listed here while they wait for review.</li>`;
   }
-  renderMine();
+  D.mine("nom", a => { sent = a; renderMine(); });
   $("subForm").addEventListener("submit", async e => {
     e.preventDefault();
     const v = id => $(id).value.trim();
     const link = v("sLink");
     if (!/^https:\/\//i.test(link)) { $("sStatus").textContent = "The link has to start with https://"; return; }
     if (!$("sCredit").checked || !$("sPerm").checked) { $("sStatus").textContent = "Tick both boxes. Credit and permission are required."; return; }
+    if (!D.agree(e.target)) { $("sStatus").textContent = "Tick the box about your age and the house rules."; return; }
     const n = {
-      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      id: D.newId(),
       handle: v("sHandle").replace(/^@/, ""), link, craft: v("sCraft"), why: v("sWhy"),
-      permission: v("sProof"), by: v("sBy") || "Anonymous", ts: Date.now(), status: "pending review"
+      permission: v("sProof"), by: v("sBy") || "Anonymous", ts: Date.now(), status: "pending"
     };
-    let where = "Saved on this device only.";
     try {
-      const db = await window.claude?.use?.("db");
-      if (db) { await db.doc("submissions/" + n.id).set(n); where = "Sent for review."; }
-    } catch { where = "Couldn't reach the review queue, so it's saved on this device only."; }
-    const mine = store.get(MKEY, []); mine.push(n); store.set(MKEY, mine);
-    renderMine();
-    e.target.reset();
-    $("sStatus").textContent = where;
+      const r = await D.send("nom", n);
+      if (r === "device") { sent = D.local.list("nom"); renderMine(); }
+      e.target.reset();
+      $("sStatus").textContent = r === "sent" ? "Sent. Only you and the shop owner can see it." : "This copy of the site has no desk to send to, so it's only saved on this device.";
+    } catch (err) { $("sStatus").textContent = "That didn't send, and your answers are still here. " + (err?.message || ""); }
   });
 
   // ---------- tracking slip, now and then ----------

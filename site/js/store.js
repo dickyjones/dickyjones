@@ -14,24 +14,26 @@
   // ---------- shelves: every box faces out, with a tag on the shelf edge ----------
   const slot = r => `<button class="slot${match(r) ? "" : " miss"}" data-i="${r.i}" aria-label="${esc(r.title)}, ${esc(r.score)} out of 10. Pick up the box">
       ${cover(r.i)}<span class="strip"><span class="tag"><b>${esc(r.title)}</b>${esc(year(r))}<em>${esc(r.score)}</em></span></span></button>`;
-  let aisle = "all", q = "", sort = "shelf";
+  let era = "", aisle = "all", q = "", sort = "shelf";
   const sorters = {
     shelf: () => 0,
     score: (a, b) => b.score - a.score,
     year: (a, b) => year(a) - year(b),
     title: (a, b) => a.title.localeCompare(b.title)
   };
+  const inEra = r => !era || (era === "2010" ? year(r) >= 2010 : Math.floor(year(r) / 10) * 10 === +era);
   const match = r => !q || (r.title + " " + r.sub + " " + r.tags.join(" ") + " " + r.verdict).toLowerCase().includes(q);
   function renderShelves() {
     $("shelves").innerHTML = [["game", "Games"], ["anime", "Anime"]].filter(([k]) => aisle === "all" || aisle === k)
-      .map(([k, label]) => `<div class="bay"><h3>${label}</h3><div class="shelf">${reviews.filter(r => r.kind === k).sort(sorters[sort]).map(slot).join("")}</div></div>`).join("");
+      .filter(([k]) => reviews.some(r => r.kind === k && inEra(r))).map(([k, label]) => `<div class="bay"><h3>${label}</h3><div class="shelf">${reviews.filter(r => r.kind === k && inEra(r)).sort(sorters[sort]).map(slot).join("")}</div></div>`).join("");
     window.orbitFill($("shelves"));
-    const n = reviews.filter(r => (aisle === "all" || r.kind === aisle) && match(r)).length;
-    $("shelfCount").textContent = q ? n ? `${n} found` : "Nothing found. Try a studio or a tag like rhythm" : "";
+    const n = reviews.filter(r => (aisle === "all" || r.kind === aisle) && inEra(r) && match(r)).length;
+    $("shelfCount").textContent = q || era ? n ? `${n} found` : "Nothing found. Try a studio or a tag like rhythm" : "";
     document.querySelectorAll("#revFilter button").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === aisle));
   }
   $("revFilter").addEventListener("click", e => { const f = e.target.closest("button")?.dataset.f; if (f) { aisle = f; renderShelves(); } });
   $("shelfQ").addEventListener("input", e => { q = e.target.value.trim().toLowerCase(); renderShelves(); });
+  $("shelfEra").addEventListener("change", e => { era = e.target.value; renderShelves(); });
   $("shelfSort").addEventListener("change", e => { sort = e.target.value; renderShelves(); });
   $("shelves").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) openCase(+b.dataset.i); });
   renderShelves();
@@ -59,6 +61,7 @@
           <p class="small">${esc(r.sub.replace(/ · /g, ", "))}</p>
           <p class="pen">${esc(r.verdict)}</p>
           ${r.body.map(p => `<p>${esc(p)}</p>`).join("")}
+          ${(O.links[r.title] || []).length ? `<ul class="watch">${O.links[r.title].map(([t, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join("")}</ul>` : ""}
           <div class="facts"><span class="score">${esc(r.score)}<small> out of 10</small></span><span>${r.tags.map(esc).join(", ")}</span>
             <span>${r.c.map(h => `<i style="background:${esc(h)}"></i>`).join("")} Wada ${esc(r.wada)}</span></div>
           <div class="acts"><button id="rentBtn" class="btn" ${rented ? "disabled" : ""}>${rented ? "You have this one" : "Rent for 3 nights"}</button>

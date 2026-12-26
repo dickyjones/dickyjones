@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>2AM ORBIT</title>
-<meta name="claude:search" content="Fan site for niche Japanese games and cult anime, built as a late-night video rental shop from around 2000. A robot DJ works the counter in a 3D shop seen on a curved CRT, with illustrated tape boxes to open, reviews, sourced fan-translation news, anonymous chan-style boards, a Creator of the Week that requires credit and permission, and a lofi radio generated in the browser.">
+<meta name="claude:search" content="Fan site for video games of every era and cult anime, built as a late-night video rental shop from around 2000 with its own game TV channel. Watch scheduled shows, read or send in long essays and retrospectives, open illustrated tape boxes for reviews, post on eleven anonymous chan-style boards, and nominate a creator. A robot DJ works the counter in 3D on a curved CRT, with lofi radio made in the browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Dela+Gothic+One&family=Yusei+Magic&display=swap" rel="stylesheet">
@@ -16,7 +16,7 @@
   <div class="sign">
     <div class="wrap">
       <h1 class="logo" aria-label="2AM ORBIT"><a href="#home" aria-hidden="true" tabindex="-1">2AM <svg class="reel" viewBox="0 0 100 100"><path fill-rule="evenodd" d="M50 0a50 50 0 1 0 .1 0ZM50 24a26 26 0 1 1-.1 0Z"/><g><path id="tooth" d="M44 22h12v15h-12z"/><use href="#tooth" transform="rotate(120 50 50)"/><use href="#tooth" transform="rotate(240 50 50)"/></g></svg>RBIT</a></h1>
-      <p class="trade"><span lang="ja">レンタルビデオ</span> Games and anime from Japan.<br>It's <span id="clock">2:00am</span>. We're open.</p>
+      <p class="trade"><span lang="ja">レンタルビデオ</span> Every era of games, and anime.<br>It's <span id="clock">2:00am</span>. We're open.</p>
     </div>
   </div>
   <div class="window" id="window">
@@ -27,7 +27,9 @@
   <nav class="main" aria-label="Sections">
     <div class="wrap">
       <a href="#home">Counter</a>
+      <a href="#channel">Channel</a>
       <a href="#reviews">Reviews</a>
+      <a href="#essays">Essays</a>
       <a href="#news">News</a>
       <a href="#boards">Boards</a>
       <a href="#creator">Creator<span class="long"> of the week</span></a>
@@ -38,6 +40,7 @@
 <main>
 
 <section class="view" id="v-home">
+  <div class="onnow" id="onNow"></div>
   <div class="wrap pickrow" id="featured"></div>
   <button class="bump" id="bump" aria-label="Show another card"><span></span></button>
   <div class="wrap two">
@@ -56,6 +59,66 @@
   <div class="creatorband"><div class="wrap" id="homeCotw"></div></div>
 </section>
 
+<section class="view" id="v-channel">
+  <div class="wrap">
+    <div class="telly">
+      <div class="tvset" id="tv">
+        <div class="glass"><div id="tvScreen" class="clip"></div><div class="lower" id="tvLow"></div><span class="bug" aria-hidden="true">2AM</span></div>
+      </div>
+      <div class="tvside">
+        <p class="small"><span id="tvState">On now</span>. <span id="tvPos"></span></p>
+        <h2 id="tvName"></h2>
+        <p class="ep" id="tvEp"></p>
+        <p id="tvWhat"></p>
+        <div class="acts"><button class="btn plain" id="tvPrev">Back</button><button class="btn plain" id="tvHold">Pause</button><button class="btn plain" id="tvNext">Skip</button><button class="btn plain" id="tvFull">Full screen</button><button class="btn" id="tvLive" hidden>Back to what's on</button></div>
+      </div>
+    </div>
+    <div class="listings">
+      <div><h2>Tonight</h2><ol class="guide" id="tvGuide"></ol></div>
+      <div><h2>The shows</h2><ul class="shows" id="showList"></ul><p class="small">We write and draw everything on this channel. For the real footage and music, open a box in the reviews and follow the link to the people who made it.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-essays">
+  <div class="wrap" id="essayRead" hidden></div>
+  <div class="wrap" id="essayIndex">
+    <div class="head">
+      <h2>Essays</h2>
+      <p>Long reads and retrospectives on games from any year, and anime. The shop wrote the first few. The rest should come from you.</p>
+    </div>
+    <div class="seg" id="essayFilter" role="group" aria-label="Show"><button data-t="all" aria-pressed="true">Everything</button><button data-t="game" aria-pressed="false">Games</button><button data-t="anime" aria-pressed="false">Anime</button></div>
+    <div class="pieces" id="essayList"></div>
+    <div class="cotw">
+      <form class="slip" id="essayForm" autocomplete="off">
+        <h3>Send in an essay</h3>
+        <p>Three hundred words or more. We read every one before it goes up. It stays yours, and you can ask for it back down.</p>
+        <label for="eTitle">Title</label><input id="eTitle" maxlength="120" required>
+        <label for="eDek">What it's about, in a line</label><input id="eDek" maxlength="200" required>
+        <div class="pair"><div><label for="eTopic">About</label><select id="eTopic"><option value="game">Games</option><option value="anime">Anime</option></select></div><div><label for="eEra">Which years? (optional)</label><input id="eEra" maxlength="40" placeholder="1990s"></div></div>
+        <label for="eBody">The essay</label><textarea id="eBody" class="tall" maxlength="40000" required></textarea>
+        <p class="small">Put # and a space before a chapter title. Start a line with &gt; to quote somebody. <span id="eCount"></span></p>
+        <label for="eVideo">Video version (optional)</label><input id="eVideo" type="url" maxlength="300" placeholder="https://">
+        <p class="small">A link to where you posted it, on YouTube or anywhere else.</p>
+        <label for="eSources">Sources, one on each line</label><textarea id="eSources" maxlength="4000" required placeholder="Making of interview https://"></textarea>
+        <label for="eImages">Whose pictures, clips or music are in the video? (optional)</label><input id="eImages" maxlength="400">
+        <label for="eBy">Your name or handle</label><input id="eBy" maxlength="40" placeholder="Anonymous">
+        <label class="check" for="eMine"><input type="checkbox" id="eMine" required> <span>I wrote this myself, and 2AM ORBIT can show it here.</span></label>
+        <label class="check" for="eClear"><input type="checkbox" id="eClear" required> <span>Anything in it that isn't mine is credited, and I'm allowed to use it.</span></label>
+        <label class="check agree" for="eAge"></label>
+        <div class="acts"><button type="submit" class="btn" id="eSend">Send it in</button><button type="button" class="btn plain" id="ePreview">Preview</button></div>
+        <p class="status" id="eStatus" aria-live="polite"></p>
+      </form>
+      <div><h3 class="flush">What we're after</h3>
+        <p>A game nobody remembers. A famous one seen from an odd angle. The machine you grew up with, the shop you bought it from, the person who drew the box.</p>
+        <p>Say where you found things out. If you only remember it that way, say that too.</p>
+        <p>Not just the plot. We can play it ourselves. Tell us what you saw in it.</p>
+        <h3>Your essays</h3><ul class="queue" id="myEssays"></ul></div>
+    </div>
+    <div id="eDraft"></div>
+  </div>
+</section>
+
 <section class="view" id="v-reviews">
   <div class="wrap">
     <div class="head">
@@ -70,6 +133,8 @@
       <input id="shelfQ" type="search" placeholder="Title, studio or tag" autocomplete="off">
       <label for="shelfSort" class="sr">Sort</label>
       <select id="shelfSort"><option value="shelf">Shelf order</option><option value="score">Highest rated</option><option value="year">Oldest first</option><option value="title">A to Z</option></select>
+      <label for="shelfEra" class="sr">Years</label>
+      <select id="shelfEra"><option value="">Any year</option><option value="1970">1970s</option><option value="1980">1980s</option><option value="1990">1990s</option><option value="2000">2000s</option><option value="2010">2010 to now</option></select>
       <span class="status" id="shelfCount" aria-live="polite"></span>
     </div>
     <div id="shelves"></div>
@@ -82,7 +147,7 @@
   <div class="wrap">
     <div class="head">
       <h2>News</h2>
-      <p>Translations, reissues and shop notices. Got a lead? Leave it on <a href="#boards" data-board="jg">/jg/</a> or <a href="#boards" data-board="a">/a/</a>.</p>
+      <p>Translations, reissues and shop notices. Got a lead? Leave it on <a href="#boards" data-board="rt">/rt/</a>, <a href="#boards" data-board="pc">/pc/</a> or <a href="#boards" data-board="a">/a/</a>.</p>
     </div>
     <div class="notices" id="newsList"></div>
   </div>
@@ -102,6 +167,7 @@
       <div class="f" id="subRow"><label for="pSub">Subject</label><input id="pSub" maxlength="80"></div>
       <div class="f"><label for="pText">Comment</label><textarea id="pText" maxlength="2000" required></textarea></div>
       <p class="small">Start a line with &gt; for greentext. Type &gt;&gt;123 to quote a post. Hide text with [spoiler]like this[/spoiler]. Use name#secret to get a tripcode.</p>
+      <label class="check agree" for="pAge"></label>
       <div class="acts">
         <button type="submit" class="btn" id="pPost">Post</button>
         <button type="button" class="btn plain" id="cancelReply">Cancel reply</button>
@@ -144,6 +210,7 @@
           <input id="sBy" maxlength="40" placeholder="Anonymous">
           <label class="check" for="sCredit"><input type="checkbox" id="sCredit" required> <span>I've named the creator and linked their own page, not a repost.</span></label>
           <label class="check" for="sPerm"><input type="checkbox" id="sPerm" required> <span>They gave me permission, or I am the creator.</span></label>
+          <label class="check agree" for="sAge"></label>
           <button type="submit" class="btn">Send nomination</button>
           <p class="status" id="sStatus" aria-live="polite"></p>
         </form>
@@ -152,6 +219,38 @@
       </div>
     </div>
   </div>
+</section>
+
+<section class="view" id="v-rules">
+  <div class="wrap rules">
+    <h2>House rules</h2>
+    <p class="small">Last changed 26 December 2026.</p>
+    <h3>Coming in</h3>
+    <p>You have to be 13 or older to post or send anything in. If we find out something came from a younger child, we delete it. If that's your child, use the form below and tell us.</p>
+    <h3>What you can post</h3>
+    <ul><li>Your own words, and links to official pages.</li><li>No piracy: no ROMs, disc images, cracks, keys or rips, and no links to them.</li><li>No threats, no harassment, no hate, no sexual content, and nobody's private details.</li><li>Nothing illegal. Anything that sexualises children is removed and reported to the authorities.</li></ul>
+    <h3>Who owns it</h3>
+    <p>You do. When you post or send in an essay, you let 2AM ORBIT show it on this site and on the channel, with your name on it, until you ask us to take it down. If you use somebody else's work, credit them, and only use what you're allowed to.</p>
+    <p>The games, shows and names we write about belong to their owners. We aren't connected to any of them, or to any television channel. We use titles to say what we're reviewing. The box art and the demos on the channel are our own drawings.</p>
+    <h3>Copyright</h3>
+    <p>If something here uses your work without permission, send a takedown request. Tell us what the work is, where it is on this site, and how to reach you. You'll be asked to confirm that you believe in good faith the use isn't allowed, and, under penalty of perjury, that your request is accurate and that you're the owner or act for them.</p>
+    <p>We take the thing down and tell the person who posted it when we can. If they think it was a mistake, they can send a counter-notice through the same form. Anybody who keeps doing it loses their access.</p>
+    <p><button class="btn" data-takedown>Send a takedown request</button></p>
+    <p id="contact"></p>
+    <h3>What we keep</h3>
+    <ul><li>Board posts: the name you typed, the text and the time. Everyone who can open the page can read them.</li><li>Essays, nominations and reports: what you wrote and an account number that isn't your name. You and the shop owner can read them. An approved essay becomes readable by everyone.</li><li>On your own device: your rentals, colours, visit count, which posts are yours, and that you agreed to these rules.</li></ul>
+    <p>We don't run adverts or tracking, and we don't sell anything. The page loads its lettering from Google Fonts and its 3D library from cdnjs, so those two services see your internet address. The page is hosted on Claude, which has its own privacy policy.</p>
+    <p>To see, correct or delete something you sent, use the form and say what it was.</p>
+    <p><button class="btn plain" id="askBtn">Ask about your data, or anything else</button></p>
+    <h3>Reviews and essays</h3>
+    <p>They're opinions. Nobody pays us for them. Essay writers are responsible for their own.</p>
+    <h3>Photo credits</h3>
+    <ul id="photoCredits"></ul>
+  </div>
+</section>
+
+<section class="view" id="v-backroom">
+  <div class="wrap"><h2>Back room</h2><div id="room"></div></div>
 </section>
 
 </main>
@@ -165,12 +264,32 @@
     </div>
     <div>
       <p>2AM ORBIT is a fan site. The reviews are opinions, the box art is our own drawing, and the games and shows belong to the people who made them.</p>
-      <p>You've come in <span class="odo" id="hits">000001</span> times. Keys 1 to 5 switch sections.</p>
+      <p><a href="#rules">House rules, privacy and copyright</a> <a href="#backroom" id="roomLink">Back room</a></p>
+      <p>You've come in <span class="odo" id="hits">000001</span> times. Keys 1 to 7 switch sections.</p>
     </div>
   </div>
 </footer>
 
 <dialog id="caseView" aria-labelledby="caseTitle"><div id="caseBody"></div></dialog>
+
+<dialog id="reportView" aria-labelledby="rpTitle">
+  <form class="slip" id="reportForm" autocomplete="off">
+    <h3 id="rpTitle">Tell the shop owner</h3>
+    <label for="rpWhy">What's wrong?</label>
+    <select id="rpWhy"><option value="rules">It breaks the house rules</option><option value="harm">It's unsafe or illegal</option><option value="privacy">It has somebody's private details in it</option><option value="copyright">It's my work and I didn't allow it</option><option value="other">Something else</option></select>
+    <label for="rpWhere">Where is it?</label><input id="rpWhere" maxlength="300" required>
+    <label for="rpText">What should we know?</label><textarea id="rpText" maxlength="2000" required></textarea>
+    <div id="rpLegal" hidden>
+      <label for="rpWork">Which work of yours is it?</label><input id="rpWork" maxlength="300">
+      <label for="rpName">Your full name, as a signature</label><input id="rpName" maxlength="120">
+      <label for="rpEmail">Your email</label><input id="rpEmail" type="email" maxlength="160">
+      <label class="check" for="rpFaith"><input type="checkbox" id="rpFaith"> <span>I believe in good faith that this use isn't allowed by the owner, their agent or the law.</span></label>
+      <label class="check" for="rpTrue"><input type="checkbox" id="rpTrue"> <span>This is accurate and, under penalty of perjury, I'm the owner or allowed to act for them.</span></label>
+    </div>
+    <div class="acts"><button type="submit" class="btn" id="rpSend">Send</button><button type="button" class="btn plain" id="rpClose">Close</button></div>
+    <p class="status" id="rpStatus" aria-live="polite"></p>
+  </form>
+</dialog>
 
 <div class="radio" id="radio" role="region" aria-label="Shop radio">
   <div class="shell">
@@ -189,12 +308,16 @@
 <div id="tube" aria-hidden="true"></div>
 
 <script src="js/data.js"></script>
+<script src="js/programmes.js"></script>
 <script src="js/palette.js"></script>
 <script src="js/covers.js"></script>
+<script src="js/desk.js"></script>
 <script src="js/app.js"></script>
 <script src="js/radio.js"></script>
 <script src="js/store.js"></script>
 <script src="js/boards.js"></script>
+<script src="js/essays.js"></script>
+<script src="js/channel.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/dj.js"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>

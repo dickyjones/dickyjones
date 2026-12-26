@@ -151,7 +151,7 @@
       K.fill(k); K.path("M-10 214 C80 130 130 320 220 226 S350 150 420 236 V276 C350 190 310 318 220 268 S80 180 -10 256Z", a);
       g.lineJoin = "miter"; const wob = (pts, l) => { for (let n = 0; n < 2; n++) K.line(n ? "#fff" : w, l, ...pts.map(p => p + (r() - .5) * 5)); };
       wob([-10, 470, 52, 470, 52, 520, 96, 520, 96, 470, 300, 470, 300, 408, 348, 408, 348, 470, 410, 470], 4);
-      wob([196, 470, 206, 414, 196, 372, 222, 414, 246, 466], 4); wob([196, 372, 158, 392, 140, 362], 4); wob([196, 372, 240, 356, 262, 322], 4); wob([164, 312, 232, 306, 220, 360, 174, 364, 164, 312], 4); wob([172, 310, 150, 236, 192, 308], 4); wob([206, 308, 232, 232, 226, 306], 4); K.fill("#fff", 183, 326, 5, 13); K.fill("#fff", 208, 324, 5, 13); wob([188, 350, 208, 348], 3);
+      const ring = q => { const c = []; for (let n = 0; n <= 18; n++) c.push(184 + Math.cos(n / 18 * TAU) * q, 384 + Math.sin(n / 18 * TAU) * q); wob(c, 4); }; ring(84); ring(26); ring(9); for (let n = 0; n < 7; n++) { const q = n / 7 * TAU + .3; wob([184 + Math.cos(q) * 40, 384 + Math.sin(q) * 40, 184 + Math.cos(q) * 70, 384 + Math.sin(q) * 70], 3); } wob([60, 330, 92, 340], 3); wob([52, 376, 88, 378], 3); wob([58, 424, 90, 416], 3);
       for (let n = 0; n < 26; n++) K.fill("rgba(255,255,255,.5)", r() * W, r() * H, 2, 2);
       K.text("ビブリボン", 200, 104, 74, "#fff", { align: "center", max: 366 }); K.text("Vib-Ribbon", 200, 572, 42, "#fff", { align: "center" });
     },
@@ -190,9 +190,8 @@
     // Cat Soup: dinner is also the boat
     18(g, [k, o, p, b], K) {
       K.fill(p); K.disc("#fff", 306, 200, 58); K.disc(p, 288, 186, 52); for (let n = 0; n < 5; n++) K.path(`M-20 ${452 + n * 32} Q40 ${424 + n * 32} 100 ${452 + n * 32} T220 ${452 + n * 32} T340 ${452 + n * 32} T460 ${452 + n * 32} V620 H-20Z`, ["#d58a2e", b, "#7d5a22", "#5d4620", k][n]);
-      const cat = (x, y, s, c) => { g.save(); g.translate(x, y); g.scale(s, s); K.path("M-58 0 C-66 -40 -60 -84 -50 -102 L-24 -76 Q0 -84 24 -76 L50 -102 C60 -84 66 -40 58 0 C40 30 -40 30 -58 0Z", k, 9); K.path("M-58 0 C-66 -40 -60 -84 -50 -102 L-24 -76 Q0 -84 24 -76 L50 -102 C60 -84 66 -40 58 0 C40 30 -40 30 -58 0Z", c); K.oval(k, -24, -30, 6, 11); K.oval(k, 24, -30, 6, 11); K.path("M-8 -12 Q-4 -6 0 -12 Q4 -6 8 -12", k, 4); g.restore(); };
-      cat(140, 354, 1, "#fff"); cat(262, 366, .78, "#fff"); K.path("M254 306 q14 -22 26 -2", o, 7);
-      K.path("M44 372 H356 Q346 494 252 510 H148 Q54 494 44 372Z", k); K.path("M54 380 H346 Q334 486 250 500 H150 Q66 486 54 380Z", o); K.path("M64 416 Q200 446 336 416", "#fff", 11); K.oval(k, 200, 374, 156, 15); K.oval("#d2473c", 200, 375, 146, 10); cat(140, 340, 0, "#fff");
+      const tail = (x, y, q) => { K.path(`M${x} ${y} C${x - 60 * q} ${y - 40} ${x + 66 * q} ${y - 110} ${x - 6 * q} ${y - 170}`, k, 25); K.disc(k, x - 6 * q, y - 170, 12); K.path(`M${x + 7 * q} ${y - 112} C${x + 16 * q} ${y - 136} ${x + 4 * q} ${y - 152} ${x - 6 * q} ${y - 170}`, o, 9); }; tail(142, 382, 1); tail(262, 384, -1);
+      K.path("M44 372 H356 Q346 494 252 510 H148 Q54 494 44 372Z", k); K.path("M54 380 H346 Q334 486 250 500 H150 Q66 486 54 380Z", o); K.path("M64 416 Q200 446 336 416", "#fff", 11); K.oval(k, 200, 374, 156, 15); K.oval("#d2473c", 200, 375, 146, 10);
       K.text("ねこぢる草", 200, 96, 72, k, { align: "center", max: 366 }); K.text("Cat Soup", 200, 582, 38, "#fff", { align: "center" });
     },
     // Angel's Egg: don't drop it
@@ -235,6 +234,106 @@
       const lens = x => { K.path(`M${x} 330 h130 q16 0 16 16 v58 q0 44 -48 44 h-66 q-48 0 -48 -44 v-58 q0 -16 16 -16Z`, k); g.save(); g.beginPath(); g.rect(x - 2, 344, 134, 90); g.clip(); K.fill("#0f7f86", x - 10, 340, 160, 100); for (let n = 0; n < 9; n++) K.line("#46d5cf", 1.5, x - 10 + n * 18, 340, x - 10 + n * 18, 440); for (let n = 0; n < 6; n++) K.line("#46d5cf", 1.5, x - 10, 346 + n * 17, x + 150, 346 + n * 17); for (let n = 0; n < 13; n++) K.fill(["#fff", "#051230", "#9ffcf0"][n % 3], x + ((r() * 7) | 0) * 18 - 10, 346 + ((r() * 5) | 0) * 17, 18, 17); K.poly("rgba(255,255,255,.4)", x + 6, 344, x + 40, 344, x + 6, 400); g.restore(); }; lens(40); lens(230); K.path("M184 366 Q200 348 216 366", k, 13);
       for (let n = 0; n < 30; n++) K.fill(n % 3 ? k : "#fff", ((r() * 22) | 0) * 18, 470 + ((r() * 4) | 0) * 18, 18, 18);
       K.text("電脳コイル", 200, 98, 70, k, { align: "center", max: 368, edge: "#fff0d0", ew: 14 }); K.fill(k, 0, 544, W, 56); K.text("Dennou Coil", 200, 583, 34, o, { align: "center" });
+    },
+    // Pong: a match on a set in a dark bar, nobody else in the room
+    24(g, [k, m, b], K) {
+      K.fill(b); for (let n = 0; n < 9; n++) K.fill(n % 2 ? "#8f5a44" : b, 0, n * 68, W, 68); for (let n = 0; n < 26; n++) K.path(`M0 ${n * 24} q100 ${n % 3 * 5 - 5} 200 0 t200 0`, "rgba(17,19,20,.16)", 2);
+      K.path("M34 150 q166 -26 332 0 q18 150 0 300 q-166 26 -332 0 q-18 -150 0 -300Z", k); K.path("M54 170 q146 -20 292 0 q14 130 0 260 q-146 20 -292 0 q-14 -130 0 -260Z", "#1d2624");
+      for (let n = 0; n < 12; n++) K.fill(m, 196, 178 + n * 21, 8, 12); K.fill(m, 82, 226, 14, 74); K.fill(m, 304, 316, 14, 74); K.fill("#fff", 244, 304, 16, 16); for (let n = 1; n < 6; n++) K.fill(`rgba(180,205,194,${.5 - n * .08})`, 244 - n * 22, 304 - n * 13, 13, 13);
+      K.text("7", 150, 238, 54, m, { align: "center" }); K.text("7", 250, 238, 54, m, { align: "center" });
+      for (const x of [110, 290]) { K.disc(k, x, 516, 34); K.disc("#d8d2c0", x, 512, 25); K.line(k, 5, x, 512, x + (x < 200 ? 14 : -10), 494); }
+      K.text("PONG", 200, 118, 124, m, { align: "center", edge: k, ew: 18, max: 350 });
+      K.text("Avoid missing ball", 200, 580, 23, k, { font: BIZ, align: "center" });
+    },
+    // Asteroids: light on glass
+    25(g, [k, i, b, m], K, r) {
+      K.fill("#151d14"); const rock = (x, y, q, col, w) => { const p = []; for (let n = 0; n < 11; n++) { const t = n / 11 * TAU, d = q * (.72 + r() * .4); p.push(x + Math.cos(t) * d, y + Math.sin(t) * d); } p.push(p[0], p[1]); g.save(); g.shadowColor = col; g.shadowBlur = 16; K.line(col, w, ...p); K.line(col, w * .5, ...p); g.restore(); };
+      for (let n = 0; n < 40; n++) K.fill(b, r() * W, r() * H, 2, 2);
+      rock(310, 210, 104, i, 5); rock(70, 330, 72, b, 5); rock(330, 420, 48, i, 4); rock(120, 190, 28, m, 4); rock(206, 540, 38, b, 4); rock(38, 500, 24, i, 4);
+      g.save(); g.translate(196, 372); g.rotate(.5); g.shadowColor = "#fff"; g.shadowBlur = 20; K.line("#fff", 6, 0, -46, 30, 40, 0, 22, -30, 40, 0, -46); K.line(m, 5, -12, 34, 0, 66, 12, 34); g.restore(); for (let n = 0; n < 4; n++) K.disc("#fff", 226 + n * 17, 318 - n * 31, 5);
+      K.text("ASTEROIDS", 200, 92, 66, i, { align: "center", max: 364 }); K.fill(i, 18, 104, 364, 5);
+    },
+    // Robotron: 2084: one of you, all of them
+    26(g, [k, l, a, t], K, r) {
+      K.fill(k); K.path("M14 128 h372 v456 h-372Z", a, 12); K.path("M27 141 h346 v430 h-346Z", l, 4);
+      const grunt = (x, y, c, e) => { K.fill(c, x - 13, y - 22, 26, 22); K.fill(c, x - 19, y + 2, 38, 24); K.fill(c, x - 13, y + 28, 9, 14); K.fill(c, x + 4, y + 28, 9, 14); K.fill(e, x - 8, y - 15, 6, 6); K.fill(e, x + 3, y - 15, 6, 6); };
+      for (let y = 0; y < 7; y++) for (let x = 0; x < 6; x++) { const X = 62 + x * 55 + (r() * 12 - 6), Y = 186 + y * 58 + (r() * 12 - 6); if (Math.hypot(X - 200, Y - 366) > 78) grunt(X, Y, [a, t, l][(x + y) % 3], k); }
+      for (let n = 0; n < 8; n++) { const q = n / 8 * TAU; K.line("#fff", 7, 200 + Math.cos(q) * 44, 366 + Math.sin(q) * 44, 200 + Math.cos(q) * 66, 366 + Math.sin(q) * 66); }
+      K.fill("#fff", 188, 338, 24, 20); K.fill(a, 193, 344, 5, 6); K.fill(a, 202, 344, 5, 6); K.fill("#fff", 183, 362, 34, 20); K.fill("#fff", 188, 384, 9, 14); K.fill("#fff", 203, 384, 9, 14);
+      K.text("ROBOTRON", 200, 76, 70, l, { align: "center", max: 370 }); K.text("2084", 200, 116, 34, a, { align: "center" });
+    },
+    // Elite: the slot is spinning and so are you
+    27(g, [k, c, y, b], K, r) {
+      K.fill(k); for (let n = 0; n < 70; n++) K.fill(n % 5 ? "#fff" : y, r() * W, r() * 450, 2, 2); K.disc(b, 420, 420, 210); K.disc("#8d5117", 452, 440, 200);
+      g.save(); g.translate(188, 270); g.rotate(-.32); const o = [[-128, -52], [-52, -128], [52, -128], [128, -52], [128, 52], [52, 128], [-52, 128], [-128, 52]]; K.poly("#10292b", ...o.flat()); K.line(c, 6, ...o.flat(), ...o[0]); for (const [x, q] of o) { K.line(c, 3, x, q, x * .56, q * .56); } K.line(c, 4, ...o.map(([x, q]) => [x * .56, q * .56]).flat(), o[0][0] * .56, o[0][1] * .56); K.fill(k, -44, -13, 88, 26); K.path("M-44 -13 h88 v26 h-88Z", y, 5); g.restore();
+      K.path("M0 474 Q200 430 400 474 V600 H0Z", "#2b2a2a"); K.path("M0 474 Q200 430 400 474", y, 5); K.oval(k, 200, 516, 88, 36); K.path("M112 516 a88 36 0 1 0 176 0 a88 36 0 1 0 -176 0", c, 3); K.line(c, 2, 200, 480, 200, 552); K.line(c, 2, 112, 516, 288, 516); K.line(y, 4, 232, 506, 232, 484); K.fill(y, 228, 480, 9, 7); for (let n = 0; n < 5; n++) { K.fill(b, 24, 494 + n * 17, 30 + (n * 23) % 46, 9); K.fill(c, 304, 494 + n * 17, 26 + (n * 31) % 50, 9); }
+      K.text("ELITE", 200, 108, 116, y, { align: "center", max: 360, edge: k, ew: 14 }); K.text("Right on, Commander", 200, 588, 19, "#fff", { font: BIZ, align: "center" });
+    },
+    // Prince of Persia: the step after the last step
+    28(g, [k, i, o, u], K, r) {
+      K.fill(k); K.path("M90 420 V250 Q90 130 200 100 Q310 130 310 250 V420Z", "#46553c"); K.path("M108 420 V254 Q108 152 200 124 Q292 152 292 254 V420Z", "#101a2c"); K.disc(i, 234, 214, 34); K.disc("#101a2c", 248, 206, 30); for (let n = 0; n < 16; n++) K.fill(i, 120 + r() * 160, 160 + r() * 200, 2, 2);
+      const brick = (x, y, w, h) => { for (let q = 0; q < h; q += 24) for (let n = -1; n < w / 48; n++) { const X = Math.max(x, x + n * 48 + (q / 24 % 2) * 24), E = Math.min(x + w, x + n * 48 + (q / 24 % 2) * 24 + 45); if (E > X) K.fill([u, "#75702c", "#8e8939"][(r() * 3) | 0], X, y + q, E - X, 21); } }; brick(0, 420, 150, 180); brick(284, 420, 116, 180);
+      for (let n = 0; n < 7; n++) K.poly(i, 154 + n * 19, 600, 162 + n * 19, 520, 170 + n * 19, 600);
+      g.save(); g.translate(214, 330); g.rotate(.12); K.disc(o, 8, -72, 15); K.path("M-6 -76 q14 -20 30 -2 l-4 6 q-14 -8 -26 0Z", "#fff"); K.path("M-10 -56 h34 l6 52 h-42Z", "#fff"); K.line("#fff", 17, 14, -6, 58, 22, 92, 10); K.line("#fff", 17, -4, -6, -40, 26, -76, 34); K.line("#fff", 12, 18, -46, 52, -62, 82, -82); K.line("#fff", 12, -4, -46, -34, -24, -58, -40); K.disc(o, 86, -86, 7); K.disc(o, -62, -44, 7); K.fill(o, 88, 4, 18, 10); K.fill(o, -92, 30, 18, 10); g.restore();
+      for (const x of [44, 356]) { K.fill(o, x - 5, 300, 10, 44); K.path(`M${x} 262 q22 24 0 42 q-22 -18 0 -42Z`, "#f8c25a"); }
+      K.text("Prince of", 24, 58, 46, i); K.text("Persia", 24, 108, 60, o, { edge: k, ew: 10 });
+    },
+    // Another World: the water, and what's in it
+    29(g, [p, y, s, m], K, r) {
+      K.fill(p); K.disc(m, 272, 178, 92); K.disc("#d3bfc8", 262, 168, 78); K.poly("#6b2a5f", 0, 330, 60, 190, 96, 240, 140, 130, 196, 300, 250, 250, 320, 330, 400, 220, 400, 420, 0, 420); K.poly(s, 0, 380, 80, 280, 130, 330, 180, 270, 250, 380, 340, 310, 400, 370, 400, 440, 0, 440);
+      K.poly("#1c0818", 0, 420, 400, 420, 400, 600, 0, 600); for (let n = 0; n < 9; n++) K.poly("#3b1f38", 20 + n * 43, 440 + (n * 29) % 90, 76 + n * 43, 437 + (n * 29) % 90, 60 + n * 43, 444 + (n * 29) % 90);
+      for (const [x, h, d] of [[60, 180, 1], [340, 220, -1], [296, 120, -1]]) K.path(`M${x - 20} 600 Q${x + 26 * d} ${560 - h * .3} ${x - 8 * d} ${560 - h * .6} T${x + 34 * d} ${560 - h} Q${x + 8 * d} ${566 - h * .6} ${x + 40 * d} ${560 - h * .3} T${x + 24} 600Z`, "#0c0209");
+      K.poly("#1c0818", 156, 430, 162, 382, 178, 366, 196, 366, 210, 384, 214, 430); K.poly(y, 178, 366, 174, 344, 184, 332, 198, 338, 198, 356, 192, 366); K.poly("#c2432c", 172, 346, 172, 330, 188, 322, 202, 334, 184, 338); K.poly("#e9e2da", 162, 382, 178, 366, 184, 420, 158, 424);
+      K.text("ANOTHER", 24, 66, 60, y, { max: 352 }); K.text("WORLD", 24, 124, 60, y, { max: 352 });
+    },
+    // EarthBound: call home
+    30(g, [k, l, a, e], K, r) {
+      K.fill(l); for (let n = 0; n < 8; n++) K.path(`M0 ${40 + n * 42} Q100 ${n % 2 ? 90 + n * 42 : -10 + n * 42} 200 ${40 + n * 42} T400 ${40 + n * 42}`, n % 2 ? "#f9a69d" : a, 13);
+      K.path("M0 400 Q90 330 210 372 T400 340 V600 H0Z", e); K.path("M0 470 Q160 410 400 462 V600 H0Z", "#0a6b5f"); K.poly("#f6dcb4", 120, 600, 214, 440, 236, 440, 300, 600);
+      for (const [x, y, c] of [[40, 372, "#fff"], [292, 366, "#ffd98a"], [330, 420, "#fff"]]) { K.fill(c, x, y, 62, 46); K.poly(k, x - 8, y, x + 31, y - 30, x + 70, y); K.fill(a, x + 24, y + 20, 15, 26); K.fill("#8fd0e0", x + 6, y + 12, 13, 13); }
+      const X = 206, Y = 486; K.oval("rgba(0,0,0,.3)", X, Y + 66, 84, 13); K.path(`M${X - 66} ${Y + 62} Q${X - 58} ${Y - 26} ${X - 28} ${Y - 34} H${X + 28} Q${X + 58} ${Y - 26} ${X + 66} ${Y + 62}Z`, a); K.disc("#fff", X, Y + 18, 33); for (let n = 0; n < 10; n++) K.disc(k, X + Math.cos(n * .55 - 2.2) * 23, Y + 18 + Math.sin(n * .55 - 2.2) * 23, 4.5); K.disc(a, X, Y + 18, 10); K.path(`M${X - 82} ${Y - 34} q4 -34 40 -34 h84 q36 0 40 34 q-2 16 -26 14 q-10 -18 -28 -18 h-56 q-18 0 -28 18 q-24 2 -26 -14Z`, k); K.path(`M${X + 64} ${Y + 54} q40 24 50 -8 t40 6 t46 20`, k, 6);
+      K.text("Earth", 200, 106, 104, "#fff", { align: "center", edge: k, ew: 20, max: 340 }); K.text("Bound", 200, 200, 104, "#ffe27a", { align: "center", edge: k, ew: 20, max: 340 });
+    },
+    // Deus Ex: long coat, no eye contact
+    31(g, [k, y, l, m], K, r) {
+      K.fill(k); K.path("M0 0 H400 V360 H0Z", "#1d1a12"); for (let n = 0; n < 12; n++) { const x = n * 36 - 8, h = 90 + (n * 67) % 150; K.fill("#0b0b0a", x, 420 - h, 33, h); for (let q = 0; q < h / 15 - 1; q++) for (let c = 0; c < 3; c++) if (r() > .6) K.fill(r() > .7 ? l : y, x + 5 + c * 9, 428 - h + q * 15, 5, 7); }
+      K.poly(m, 0, 420, 400, 420, 400, 600, 0, 600); K.poly("#4b0f08", 0, 470, 400, 440, 400, 600, 0, 600);
+      K.poly(k, 118, 600, 140, 330, 172, 300, 228, 300, 260, 330, 286, 600); K.poly("#2a2722", 140, 330, 172, 300, 196, 600, 130, 600); K.poly(y, 196, 306, 204, 306, 208, 600, 192, 600); K.path("M168 246 q32 -52 64 0 v32 q-10 34 -32 36 q-22 -2 -32 -36Z", k); K.poly(k, 128, 250, 272, 250, 262, 238, 236, 234, 228, 194, 172, 194, 164, 234, 138, 238); K.fill(m, 168, 224, 64, 9); K.poly(k, 150, 330, 166, 286, 184, 316, 176, 352); K.poly(k, 250, 330, 234, 286, 216, 316, 224, 352);
+      K.poly(y, 200, 30, 262, 132, 138, 132); K.poly("#1d1a12", 200, 54, 243, 122, 157, 122); K.oval(y, 200, 102, 20, 11); K.disc(k, 200, 102, 8);
+      K.fill(y, 0, 524, W, 76); K.text("DEUS EX", 200, 585, 66, k, { align: "center", max: 360 });
+    },
+    // Psychonauts: somebody else's street
+    32(g, [p, o, s], K, r) {
+      K.fill(o); K.disc("#e9bd99", 200, 300, 190); g.save(); g.translate(200, 318);
+      for (let n = 0; n < 9; n++) { g.save(); g.rotate(n / 9 * TAU); const h = 60 + (n * 31) % 40; K.poly(p, -38, -118, 38, -118, 33, -118 - h, -33, -118 - h); K.poly("#8f2f7d", -46, -118 - h, 0, -154 - h, 46, -118 - h); K.fill("#ffe08a", -20, -160, 13, 17); K.fill("#ffe08a", 8, -160, 13, 17); g.restore(); }
+      K.disc(p, 0, 0, 122); K.path("M0 0 m-96 0 a96 96 0 1 1 96 96 a74 74 0 1 1 74 -74 a54 54 0 1 1 -54 54 a34 34 0 1 1 34 -34", s, 15); g.restore();
+      const x = 200, y = 318; K.path(`M${x - 74} ${y} Q${x} ${y - 74} ${x + 74} ${y} Q${x} ${y + 74} ${x - 74} ${y}Z`, "#fff"); K.disc("#24b0a0", x, y, 32); K.disc(p, x, y, 17); K.disc("#fff", x + 11, y - 12, 7); K.path(`M${x - 74} ${y} Q${x} ${y - 74} ${x + 74} ${y}`, p, 9);
+      K.fill(p, 0, 536, W, 64); K.text("Psychonauts", 200, 582, 46, "#ffe08a", { align: "center", max: 360 });
+    },
+    // Spelunky: rope, idol, regret
+    33(g, [k, b, o, m], K, r) {
+      K.fill("#3a2a1c"); for (let y = 0; y < 15; y++) for (let x = 0; x < 10; x++) { const edge = x < 2 || x > 7 || y > 12 || (y > 6 && y < 9 && x < 4); if (edge) { K.fill(["#8a5320", o, "#a5641f"][(r() * 3) | 0], x * 40, y * 40, 39, 39); K.fill("rgba(255,255,255,.16)", x * 40, y * 40, 39, 5); } else if (r() > .8) K.fill("#4a3724", x * 40 + 6, y * 40 + 9, 24, 14); }
+      K.line("#f0dcae", 6, 232, 0, 232, 392); for (let n = 0; n < 16; n++) K.line("#b99a5e", 3, 229, n * 25 + 6, 235, n * 25 + 12);
+      for (let n = 4; n > 0; n--) K.disc(`rgba(255,210,60,${.07 + (4 - n) * .05})`, 232, 362, 40 + n * 26); K.path("M206 330 q26 -34 52 0", "#d8d2c0", 6); K.fill(k, 200, 328, 64, 12); K.fill("#ffd23c", 208, 340, 48, 54); K.path("M232 350 q16 20 0 38 q-16 -18 0 -38Z", "#e7633f"); K.line(k, 5, 208, 340, 208, 394); K.line(k, 5, 256, 340, 256, 394); K.fill(k, 200, 392, 64, 14);
+      K.path("M110 250 h28 v26 h8 v12 h-44 v-12 h8Z", "#ffd23c"); K.disc(k, 118, 262, 3); K.disc(k, 130, 262, 3); for (let n = 0; n < 6; n++) K.poly(b, 82 + n * 40, 520, 100 + n * 40, 468, 118 + n * 40, 520); K.oval("#1c1310", 280, 200, 26, 12); K.path("M254 200 q-26 -30 -40 -6 q20 -2 26 14Z M306 200 q26 -30 40 -6 q-20 -2 -26 14Z", "#1c1310"); K.disc("#e7633f", 274, 198, 3); K.disc("#e7633f", 286, 198, 3);
+      K.text("SPELUNKY", 200, 92, 72, "#ffd23c", { align: "center", max: 360, edge: k, ew: 18 });
+    },
+    // Outer Wilds: one fire, one sun
+    34(g, [k, i, o, s], K, r) {
+      K.fill("#141c14"); for (let n = 0; n < 90; n++) K.fill(n % 6 ? s : o, r() * W, r() * 460, n % 9 ? 2 : 4, n % 9 ? 2 : 4); for (let n = 5; n > 0; n--) K.disc(`rgba(241,90,48,${.1 + (5 - n) * .05})`, 286, 218, 48 + n * 17); K.disc(o, 286, 218, 50); K.disc(i, 286, 218, 36);
+      K.path("M0 0", s, 2); g.save(); g.translate(286, 218); g.rotate(-.35); for (const [a, q, z, c] of [[128, .3, 9, s], [196, 2.6, 15, "#4f8a83"], [262, 3.5, 12, "#a98a4d"]]) { g.strokeStyle = "rgba(251,230,160,.38)"; g.lineWidth = 2; g.beginPath(); g.ellipse(0, 0, a, a * .42, 0, 0, TAU); g.stroke(); K.disc(c, Math.cos(q) * a, Math.sin(q) * a * .42, z); } g.restore();
+      K.path("M-20 520 Q200 420 420 520 V600 H-20Z", k); for (const [x, h] of [[24, 150], [62, 190], [346, 170], [384, 210]]) for (let t = 0; t < 4; t++) K.poly("#0b120b", x, 500 - h + t * h * .19, x - 14 - t * 6, 500 - h * .62 + t * h * .2, x + 14 + t * 6, 500 - h * .62 + t * h * .2);
+      K.line("#6b4a2c", 11, 168, 500, 232, 484); K.line("#6b4a2c", 11, 170, 484, 230, 502); K.path("M200 408 q36 44 14 78 q-14 10 -30 0 q-22 -30 16 -78Z", o); K.path("M200 442 q16 24 6 42 q-8 5 -14 0 q-8 -18 8 -42Z", i); K.path("M112 508 q-6 -44 18 -46 q24 2 18 46Z", "#5e6d57"); K.disc("#7ea3a0", 131, 448, 15); K.line("#8a6a42", 3, 142, 472, 188, 446); K.oval("#fff", 190, 445, 8, 6);
+      K.text("Outer", 24, 78, 68, i); K.text("Wilds", 24, 146, 68, i); K.text("22 minutes", 200, 578, 22, i, { font: BIZ, align: "center" });
+    },
+    // Balatro: a hand that shouldn't score that much
+    35(g, [k, a, e, b], K, r) {
+      K.fill(e); g.save(); g.translate(200, 330); for (let n = 0; n < 26; n++) { g.rotate(TAU / 26); K.path("M0 0 Q90 -120 60 -480 L130 -470 Q150 -130 0 0Z", n % 2 ? "#356038" : "#4f8a4d"); } g.restore();
+      const card = (x, y, q, suit, col, t) => { g.save(); g.translate(x, y); g.rotate(q); K.path("M-54 -80 h108 q9 0 9 9 v142 q0 9 -9 9 h-108 q-9 0 -9 -9 v-142 q0 -9 9 -9Z", "rgba(0,0,0,.35)"); g.translate(-4, -6); K.path("M-54 -80 h108 q9 0 9 9 v142 q0 9 -9 9 h-108 q-9 0 -9 -9 v-142 q0 -9 9 -9Z", "#f6f2e4"); K.text(t, -50, -44, 34, col); suit(0, 12, col); g.restore(); };
+      const dia = (x, y, c) => K.poly(c, x, y - 38, x + 28, y, x, y + 38, x - 28, y), clu = (x, y, c) => { K.disc(c, x, y - 18, 17); K.disc(c, x - 18, y + 8, 17); K.disc(c, x + 18, y + 8, 17); K.poly(c, x, y - 4, x + 13, y + 36, x - 13, y + 36); };
+      card(82, 430, -.34, clu, k, "9"); card(318, 430, .34, dia, "#d8432f", "9"); card(142, 408, -.13, dia, "#d8432f", "9"); card(262, 408, .13, clu, k, "9");
+      g.save(); g.translate(200, 262); g.rotate(-.05); K.path("M-70 -100 h140 q10 0 10 10 v190 q0 10 -10 10 h-140 q-10 0 -10 -10 v-190 q0 -10 10 -10Z", "#f6f2e4"); K.fill(b, -68, -88, 136, 186); K.path("M-46 -18 Q-74 -76 -30 -56 Q0 -98 30 -56 Q74 -76 46 -18Z", a); K.path("M0 -78 Q30 -66 30 -56 Q74 -76 46 -18 H0Z", "#6a4a92"); K.disc("#ffd23c", -58, -60, 8); K.disc("#ffd23c", 58, -60, 8); K.disc("#ffd23c", 0, -84, 8); K.oval("#fff", 0, 18, 42, 46); K.disc(k, -15, 8, 6); K.disc(k, 15, 8, 6); K.path("M-24 28 Q0 58 24 28 Q0 40 -24 28Z", "#d8432f"); K.disc("#d8432f", 0, 20, 7); K.text("WILD", 0, 90, 22, k, { align: "center" }); g.restore();
+      K.text("BALATRO", 200, 104, 78, "#fff", { align: "center", max: 360, edge: k, ew: 18 }); K.fill(k, 0, 540, W, 60); K.text("x 9999", 200, 584, 40, a, { align: "center" });
     }
   };
 
@@ -244,7 +343,7 @@
     for (let n = 0; n < 130; n++) { const e = (r() * 4) | 0, t = r(); g.fillStyle = `rgba(250,246,232,${.25 + r() * .5})`; const w = 2 + r() * 9, h = 1 + r() * 3; if (e < 2) g.fillRect(e ? W - h : 0, t * H, h, w); else g.fillRect(t * W, e === 2 ? 0 : H - h, w, h); }
     g.strokeStyle = "rgba(255,255,255,.3)"; g.lineWidth = 1; for (let n = 0; n < 7; n++) { const x = r() * W, y = r() * H; g.beginPath(); g.moveTo(x, y); g.lineTo(x + r() * 50 - 25, y + r() * 70); g.stroke(); }
     // the shop's own sticker
-    const y = [486, 478, 474, 492, 516, 484, 404, 512, 446, 488, 508, 462, 180, 498, 480, 484, 460, 210, 150, 462, 440, 480, 420, 494][i], x = [324, 18, 322, 18, 18, 324, 326, 326, 326, 18, 326, 320, 326, 18, 18, 18, 14, 326, 18, 326, 18, 326, 18, 326][i];
+    const y = [486, 478, 474, 492, 516, 484, 404, 512, 446, 488, 508, 462, 180, 498, 480, 484, 460, 210, 150, 462, 440, 480, 420, 494, 470, 150, 536, 432, 470, 230, 246, 470, 486, 500, 540, 500][i], x = [324, 18, 322, 18, 18, 324, 326, 326, 326, 18, 326, 320, 326, 18, 18, 18, 14, 326, 18, 326, 18, 326, 18, 326, 330, 22, 326, 322, 326, 326, 14, 326, 18, 326, 326, 326][i];
     g.save(); g.translate(x, y); g.rotate((r() - .5) * .14); g.fillStyle = "#f7f3e4"; g.fillRect(0, 0, 58, 38); g.fillStyle = rev.kind === "game" ? "#cc1236" : "#006eb8"; g.fillRect(0, 0, 58, 13); g.fillStyle = "#111"; g.font = `bold 17px ${BIZ}`; g.textAlign = "center"; g.fillText(String(101 + i * 7), 29, 32); g.fillStyle = "#fff"; g.font = `bold 9px ${BIZ}`; g.fillText("2AM", 29, 10); g.restore();
   }
 
@@ -253,7 +352,7 @@
   const paint = () => revs.map((rev, i) => {
     const c = document.createElement("canvas"); c.width = W; c.height = H;
     const g = c.getContext("2d"), r = rng(911 + i * 131);
-    draw[i % 24](g, rev.c, kit(g, rev.c, r), r); wear(g, i % 24, r, rev);
+    draw[i % 36](g, rev.c, kit(g, rev.c, r), r); wear(g, i % 36, r, rev);
     return c;
   });
   const wait = Promise.race([

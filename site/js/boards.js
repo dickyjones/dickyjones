@@ -83,6 +83,7 @@
         <button class="no" data-reply="${esc(p.thread || p.no)}" data-no="${esc(p.no)}" aria-label="Quote post ${esc(p.no)}">No.${esc(p.no)}</button>
         ${op && p.shop ? `<span class="shop">Shop thread</span>` : ""}
         <span class="links">${back}</span>
+        ${p.shop ? "" : `<button class="flag" data-flag="${esc(p.no)}">Report</button>${window.orbitDesk.mod && db ? `<button class="flag" data-rm="${esc(p.no)}">Remove</button>` : ""}`}
       </div>
       <div class="bq">${body(p.text, p.thread)}</div>
     </div>`;
@@ -168,6 +169,8 @@
       ta.focus(); $("postForm").scrollIntoView({ block: "center" });
       return;
     }
+    if (t.dataset.flag) { const p = posts.find(x => x.no === +t.dataset.flag); if (p) window.orbitDesk.report(`/${p.board}/ No.${p.no}: ${p.text.slice(0, 120)}`, { kind: "post", no: p.no }); return; }
+    if (t.dataset.rm) { if (window.orbitDesk.sure(t)) window.orbitRemovePost(+t.dataset.rm).catch(() => setStatus("That didn't come down. Try again.")); return; }
     if (t.dataset.q) {
       const el = $("p" + t.dataset.q);
       if (el) { el.scrollIntoView({ block: "center" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1400); }
@@ -183,6 +186,7 @@
     const sub = $("pSub").value.trim().slice(0, 80);
     if (!text) { setStatus("Write something first."); return; }
     if (!replyTo && !sub && text.length < 6) { setStatus("Add a subject or a few more words."); return; }
+    if (!window.orbitDesk.agree(e.target)) { setStatus("Tick the box about your age and the house rules."); return; }
     const wait = 15 - Math.floor((Date.now() - lastPost) / 1000);
     if (wait > 0) { setStatus(`You can post again in ${wait} seconds.`); return; }
     const who = await trip($("pName").value.slice(0, 60));
@@ -206,6 +210,14 @@
       setStatus("That didn't post. You may need edit access to this page.");
     } finally { $("pPost").disabled = false; }
   });
+
+  // taking down a thread takes its replies too
+  window.orbitRemovePost = async no => {
+    const kids = await db.collection("posts").where("thread", "==", no).get();
+    await Promise.all(kids.docs.map(d => db.doc("posts/" + d.id).delete()));
+    await db.doc("posts/" + no).delete();
+  };
+  window.orbitDesk.ready.then(d => { if (d.mod) render(); });
 
   watch();
   (async () => {
